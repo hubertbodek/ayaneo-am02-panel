@@ -1,0 +1,95 @@
+# Ekran obudowy AYANEO AM02
+
+Program do odświeżania fabrycznego panelu bez AYASpace. Działa z Pythonem 3.9 lub nowszym, wyłącznie na bibliotece standardowej. Używa wbudowanego UART. Nie potrzebuje środowiska graficznego, więc może pracować na serwerze bez monitora.
+
+[English](README.md)
+
+**Przed zmianą systemu** skopiuj projekt na zewnętrzny nośnik. Sprawdź program z uruchomionego z USB Linuksa. Zachowaj też kopię własnych danych. Dołączone narzędzia nie instalują Linuksa, nie zmieniają partycji i nie aktualizują firmware.
+
+## Windows
+
+* **Panel-Windows.cmd** uruchamia dane na żywo. Jeśli ekran jest wygaszony, program włączy go jednorazowo. Pozostaw okno otwarte. Ctrl+C zatrzymuje odświeżanie i zwalnia COM1.
+* **Wlacz-ekran.cmd** sprawdza ekran, włącza go w razie potrzeby i kończy pracę. Jeśli narzędzie do odświeżania już działa, zatrzymaj je najpierw przez Ctrl+C.
+* Oba pliki szukają py.exe lub python.exe. Zmienna AM02_PYTHON pozwala podać pełną ścieżkę do python.exe. Pliki muszą pozostać razem w rozpakowanym katalogu.
+* Program nie uruchamia się sam po restarcie Windows. Jeżeli nowsze AYASpace obsługuje ekran i blokuje COM1, zamknij je przez ikonę w zasobniku. Nie uruchamiaj dwóch programów do panelu naraz.
+
+Panel dostaje prawdziwe obciążenie CPU, RAM i lokalny czas. Przy małym obciążeniu wynik CPU może zaokrąglać się do 0%. Wyświetlane 31 GiB przy zainstalowanych 32 GB wynika z pamięci widocznej w systemie i zaokrąglenia w dół. Po zatrzymaniu programu odczyty mogą zamarznąć lub wrócić do zera.
+
+## Pierwsze uruchomienie na Linuksie
+
+Po uruchomieniu Linuksa z pendrive’a otwórz terminal w katalogu z plikami. Python 3 musi być dostępny w tej sesji. Na Archu pakiet nazywa się `python`. Zacznij bez podłączania się do portu.
+
+```bash
+python3 -B test_am02.py
+python3 -B am02.py --preview
+python3 -B am02.py --check
+```
+
+Oczekiwany wynik ostatniej komendy to AYANEO AM02 i port, najczęściej `/dev/ttyS0`. Skrypt dopuszcza tylko aktywny port pod adresem sprzętowym `0x3F8` na AM02. Jeśli wykryje inny model, port używany przez konsolę albo brak właściwego UART, zatrzyma się.
+
+Dopiero po tym sprawdzeniu przeprowadź test fizyczny. Jeśli program ma dostęp do urządzenia, pomiń `sudo`. Przed wykonaniem poniższych komend zatrzymaj inne programy używające tego UART. W przypadku konsoli szeregowej lub aktywnego serial-getty nie używaj tego portu równolegle.
+
+```bash
+sudo python3 -I -B am02.py --probe
+sudo python3 -I -B am02.py --run --wake --seconds 30 --status status.txt
+```
+
+Prawidłowa odpowiedź na identyfikację ma 29 bajtów i zaczyna się od `51 8f 5a 69 01`. W trakcie testu oczekuj `panel ON`, kolejnych potwierdzeń `ACK`, aktualnego czasu oraz pamięci RAM. Po udanym teście możesz uruchomić polecenie bez `--seconds 30`, aż do Ctrl+C. Polecenie `sudo python3 -I -B am02.py --wake` służy wyłącznie do jednorazowej aktualizacji i ewentualnego włączenia ekranu.
+
+Linux próbuje dodatkowo pobrać średnie taktowanie CPU, temperaturę CPU z k10temp oraz obciążenie, temperaturę i taktowanie GPU z amdgpu. Dostępność zależy od czujników w sysfs. FPS, moc, TDP, obroty i inne pola bez rzeczywistego źródła danych pozostają zerowe. Nie oznacza to, że wentylator stoi. Program nie steruje chłodzeniem ani mocą.
+
+## Własny tekst
+
+Skopiuj status.example.txt do status.txt obok skryptu i edytuj swoją kopię. Git ignoruje plik status.txt. Przy pracy w usłudze użyj `/etc/am02/status.txt`. Skrypt czyta plik przy każdej aktualizacji. Na tym AM02 **druga i trzecia linia** pojawiają się u góry po prawej stronie zegara. Potwierdzono to zmianą „AYANEO AM02” na „HOME LAB NODE 01”. Dla pierwszej linii nie ustalono widocznego miejsca. Zachowaj ją, żeby zachować pozycje pozostałych napisów.
+
+Każda linia mieści do 15 znaków ASCII w ramce. Panel może wizualnie skracać tekst. Najlepiej użyć krótkich etykiet bez polskich znaków. Program zastępuje znaki spoza ASCII znakiem zapytania. Możesz użyć poniższych zmiennych, również w połączeniu z tekstem.
+
+| Zmienna | Przykładowy wynik |
+|---|---|
+| `{cpu}` | 34% |
+| `{ram}` | 13/31G |
+| `{up}` | 2d 03h |
+| `{os}` | LINUX |
+
+Żeby zobaczyć obciążenie i RAM przy zegarze, skopiuj zawartość `status-live.txt` do `status.txt`. Aby zobaczyć czas pracy, wpisz w drugiej linii `HOME LAB`, a w trzeciej `UP {up}`. W Linuksie możesz sprawdzić wynik bez wysyłania danych poleceniem `python3 am02.py --preview --status status.txt`.
+
+Zewnętrzny skrypt może podmieniać plik z prawdziwym statusem. Nie wpisuj do niego kluczy, tokenów ani poufnych nazw zadań. Program niczego nie wysyła do internetu. Obsługa dotyku jest obserwacyjna. Opcja `--events` wypisuje zdarzenia, bez wykonywania poleceń z panelu.
+
+## Automatyczny start na Omarchy lub Archu
+
+Ten krok jest opcjonalny. Wykonaj go po udanym teście fizycznym na docelowym Linuksie. Szablon usługi zakłada port `/dev/ttyS0`, grupę `uucp` i interpreter `/usr/bin/python3`. Sprawdź wynik `--check` i uprawnienia urządzenia.
+
+```bash
+stat -c '%n %G %a' /dev/ttyS0
+systemctl is-active serial-getty@ttyS0.service
+```
+
+Jeżeli numer portu jest inny, użyj numeru z `--check` w obu poleceniach i w `DeviceAllow` w pliku usługi. Jeśli port należy do grupy `dialout`, zamień `uucp` na `dialout` w `SupplementaryGroups`. Usługa potrzebuje grupowego dostępu do odczytu i zapisu. Nie nadawaj wszystkim dostępu do portu. W razie aktywnego serial-getty najpierw ustal, czy ta konsola jest potrzebna.
+
+Poniższe polecenia instalują pliki w systemie i włączają usługę. Przy kolejnej instalacji zachowaj własny plik `/etc/am02/status.txt`.
+
+```bash
+sudo install -Dm644 am02.py /usr/local/lib/am02/am02.py
+sudo install -d -m755 /etc/am02
+test -e /etc/am02/status.txt || sudo install -m644 status.example.txt /etc/am02/status.txt
+sudo install -m644 am02-panel.service /etc/systemd/system/am02-panel.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now am02-panel.service
+systemctl status am02-panel.service --no-pager
+journalctl -u am02-panel.service -b -n 25 --no-pager
+```
+
+Usługa działa jako tymczasowy użytkownik systemowy i nie wymaga logowania na pulpit. Po starcie włącza ekran jeden raz, jeśli panel zgłosi stan OFF. Późniejsze ręczne wygaszenie pozostaje w mocy. Do wybudzenia przy aktywnej usłudze użyj `sudo systemctl restart am02-panel.service`. Aby wyłączyć autostart i zwolnić port, wykonaj `sudo systemctl disable --now am02-panel.service`.
+
+## Jeśli wykrywanie się nie powiedzie
+
+Zbierz poniższe informacje. Polecenia nie wysyłają danych na port.
+
+```bash
+cat /sys/class/dmi/id/{sys_vendor,product_name,board_name}
+cat /sys/class/tty/console/active
+grep -H . /sys/class/tty/ttyS*/{port,type,irq,console} 2>/dev/null
+sudo cat /proc/tty/driver/serial
+```
+
+Sprawdź, czy jądro wykryło UART 0x3F8 i czy jest dostępny dla użytkownika. Przy braku odpowiedzi lub błędzie CRC nie próbuj kolejnych portów na ślepo. Wróć do identyfikacji i porównaj wynik z `frames.json`. Szczegółowa mapa pól, potwierdzone odczyty oraz ograniczenia są w [opisie protokołu](PROTOKOL.md).

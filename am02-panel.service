@@ -1,0 +1,27 @@
+[Unit]
+Description=Wyświetlacz obudowy AYANEO AM02
+After=systemd-udev-trigger.service
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=yes
+SupplementaryGroups=uucp
+DevicePolicy=closed
+DeviceAllow=/dev/ttyS0 rw
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/am02/am02.py --run --wake --status /etc/am02/status.txt --quiet
+Restart=on-failure
+RestartSec=10
+KillSignal=SIGINT
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

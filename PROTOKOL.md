@@ -1,0 +1,83 @@
+# Protokół panelu AYANEO AM02
+
+Wyniki z jednego egzemplarza AYANEO Retro Mini PC AM02, Ryzen 7 8845HS, 32 GB, BIOS 1.00. To opis obserwacji, a nie oficjalna specyfikacja. Inny firmware może odpowiadać inaczej.
+
+## Jak odtworzyć wynik
+
+W Windows 11 port to COM1, identyfikator ACPI `PNP0500\1`, zasoby I/O `0x3F8–0x3FF`, IRQ 3. W Linuksie skrypt wybiera aktywny UART o adresie `0x3F8` na podstawie sysfs i sprawdza model DMI. Nie zakłada konkretnego IRQ. Sterownik nie używa dostępu do EC, UEFI, I²C ani do surowych portów procesora.
+
+Lokalne AYASpace 2.0.1.7 miało ogólną konfigurację MiniPC. Analizowany moduł to AYASpace 3.0.0.29 z kanału aktualizacji producenta. [Manifest wersji](https://ayaneo-1305909189.cos.accelerate.myqcloud.com/AYASpace2GlobalModules/3.0.0.29/main_process.json) zawiera profil AM02 i sumę MD5 programu. [Historia wydań AYASpace](https://ayaneo.com/article/822) opisuje m.in. poprawki FPS dla AM02. Starszy plik PDB z tego PC ma inny GUID niż lokalny EXE. Adresy poniżej dotyczą wyłącznie nowszego obrazu.
+
+| Program | SHA-256 pliku AYASpaceCef.exe |
+|---|---|
+| 2.0.1.7 | `d6711bf31b1f9d8c95ca52c3903ba7f8bae9a825b6b18488f652db89105cfd67` |
+| 3.0.0.29 | `5df66d808cc2bbf059bc68148706ba2308b8352cf10eedd29c63beb80d62dc39` |
+
+Punkty odniesienia do dalszej analizy podano jako RVA, czyli przesunięcia od bazy obrazu PE.
+
+| RVA | Co widać w kodzie wersji 3.0.0.29 |
+|---|---|
+| `0x361D00`, `0x2B4525` | Sprawdzenie modelu AM02 i start obsługi panelu |
+| `0x2AEE50`, `0x1AC9E0` | Parametry UART i identyfikacja |
+| `0x163DF0`–`0x16400C` | CRC-32, wielomian odwrócony `0xEDB88320` |
+| `0x2AD950`, `0x2AE8C0` | Budowa danych i pętla CMiniPCLauncher |
+| `0x2AE235`–`0x2AE2B3` | CRC, opcjonalne flagi ekranu, wysyłka |
+| `0x2AED00`, `0x2AE384` | Składanie odpowiedzi, odczyt zdarzenia i stanu |
+| `0x28ECCD`, `0x2AF2F0` | Przełącznik ekranu i żądany stan |
+
+## Format transmisji
+
+115200 bit/s, 8 bitów danych, bez parzystości, 1 bit stopu, bez sterowania przepływem. Wszystkie przesunięcia są dziesiętne, od zera, od pierwszego bajtu całej ramki. Liczby są little-endian. Typ f32 to IEEE 754. Ramka żądania ma 253 bajty, odpowiedź na tym egzemplarzu 29 bajtów. Wysyłamy jedną ramkę, czekamy na odpowiedź i dopiero potem wysyłamy kolejną. Aplikacja producenta dopuszcza inne rozmiary odpowiedzi, ten prototyp wymaga dokładnie 29 bajtów.
+
+1. Zerujemy 253 bajty i zapisujemy typ w bajcie 4.
+2. Wpisujemy pola danych. Bajty 13 i 14 na tym etapie są równe zero.
+3. Liczymy `zlib.crc32(frame[4:253])` i zapisujemy wynik jako u32 w bajtach 0–3.
+4. Tylko przy jednorazowym włączeniu wyświetlacza wpisujemy po wyliczeniu CRC `01 01` w bajtach 13–14. Taką kolejność stosuje AYASpace.
+5. Odbiornik zwraca CRC obliczone z odebranych danych 4–252. Dla wybudzenia będzie ono różne od wartości w nagłówku zapytania. Weryfikujemy także typ.
+
+Identyfikacja to `51 8F 5A 69 01` i 248 zer. Odpowiedź na tym komputerze to `51 8F 5A 69 01` i 24 zera. Stan ekranu odczytujemy dopiero z odpowiedzi na telemetrię.
+
+### Żądanie od komputera
+
+| Bajt | Typ | Znaczenie |
+|---|---|---|
+| 0 | u32 | CRC-32 |
+| 4 | u8 | 1 identyfikacja, 2 dane |
+| 13, 14 | u8 × 2 | Jednorazowe włączenie, jak wyżej |
+| 33, 37, 41, 45 | f32, f32, u32, u32 | CPU %, W, °C, MHz |
+| 49, 53, 57, 61 | f32, f32, u32, u32 | GPU %, W, °C, MHz, układ analogiczny do CPU |
+| 65, 69 | u32 × 2 | Zajęta i całkowita pamięć w pełnych GiB |
+| 81 | u32 | Przypuszczalnie RPM, na tym komputerze bez niezależnej weryfikacji |
+| 85 | u32 | Typ sieci z kodu producenta, 2 dla Ethernetu |
+| 105 | f32 | Wartość wyświetlana przy TDP, w W |
+| 109 | f32 | FPS |
+| 117 | u32 | Prawdopodobnie głośność, procent |
+| 121, 122 | u8 × 2 | Język 1 dla angielskiego i styl interfejsu |
+| 123 | u16 | Rok lokalny |
+| 125–130 | u8 × 6 | Miesiąc, dzień, dzień tygodnia (0 niedziela), godzina, minuta, sekunda |
+| 131, 132 | u8 × 2 | Styl zegara i tryb 24-godzinny |
+| 133, 149, 165 | ciągi bajtów | Pola pogody, do 15 znaków ASCII i zero. Bajty 149 oraz 165 rozpoczynają napisy potwierdzone w prawym górnym rogu zegara |
+
+Pozostałe pola prototyp zeruje. Pole TDP to liczba do narysowania. Zmiana liczby w pakiecie nie jest poleceniem ustawienia limitu mocy procesora.
+
+### Odpowiedź do komputera
+
+| Bajt | Interpretacja |
+|---|---|
+| 0–3 | CRC otrzymanego ładunku żądania |
+| 4 | Powtórzony typ 1 albo 2 |
+| 16–19 | Na tym panelu przy typie 2 odczytano liczbę 2, znaczenie nieustalone |
+| 20–23, 24–27 | Kod zdarzenia oraz wartość. Odnotowano m.in. kod 3 z wartościami 25 i 48 |
+| 28 | Dla telemetrii 0 oznacza wygaszenie, 1 oznacza włączony ekran |
+
+Program nie przekazuje zdarzeń do sterowników ani ustawień Windowsa lub Linuksa.
+
+## Dowody i ograniczenia
+
+Plik frames.json zawiera sześć przykładowych par TX/RX w zapisie szesnastkowym. Wersja do publicznych testów ma zastępcze daty i wartości pomiarów oraz przeliczone sumy kontrolne. Dane w próbce markers odtwarzają wzorzec widoczny na fizycznym panelu. Właściciel potwierdził CPU 34%, 12 W, 3100 MHz, 53°C, GPU 26%, TDP 18 W, RAM 13/31 i 55 FPS.
+
+Po przypadkowym wygaszeniu ekranu odpowiedź typu 2 kończyła się zerem. Po wysłaniu żądania włączenia stan zmienił się na 1, kolejne trzy odpowiedzi potwierdziły zmianę, a użytkownik zobaczył angielski interfejs. W jednym z wcześniejszych testów wykryto zerową odpowiedź. Skrypt odrzuca błędne ramki i może raz powtórzyć identyfikację.
+
+Sprawdzono program w Alpine Linux 6.12.115 w QEMU, z emulowanym DMI i UART 0x3F8. Po teście z symulowanym panelem połączono UART maszyny wirtualnej z rzeczywistym COM1 przez ograniczony most na Windowsie. Fizyczny kontroler potwierdził 2 zapytania identyfikacyjne i 10 ramek telemetrii. Pozostaje sprawdzić wykrywanie sprzętu, uprawnienia, czujniki oraz usługę systemd po natywnym uruchomieniu Linuksa na AM02.
+
+Użytkownik potwierdził zmianę napisu w rogu zegara z „AYANEO AM02” na „HOME LAB NODE 01”. Zbadano aktualizację fabrycznych widoków, zegara oraz włączenie panelu. Nie potwierdzono swobodnego wysyłania pikseli ani zastąpienia całego interfejsu. Pakiet nie zawiera binariów producenta ani operacji aktualizacji firmware.
