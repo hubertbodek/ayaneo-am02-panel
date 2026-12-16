@@ -6,6 +6,24 @@ Drive the built-in screen on the AYANEO Retro Mini PC AM02 from Python, even on 
 
 **Experimental.** Tested on one AM02 with a Ryzen 7 8845HS. Windows communicated directly with the panel. An Alpine Linux VM sent ten telemetry packets through a Windows serial bridge and the physical controller acknowledged all ten. Native Linux port detection, sensor availability and the systemd unit still need testing on an AM02 booted into Linux.
 
+## HOME LAB animation on UI 3
+
+![HOME LAB animation for the secondary clock](AM02-GIF/AM02-home-lab.gif)
+
+The [UI 3 client](AM02-GIF/START.md) selects the second dark clock layout. The animation ran on a physical AM02. Its owner confirmed motion after switching back from the stats page. The first clock remains available. The program supports the bundled animation and specific UI 3 layouts only.
+
+If HOME LAB is already on your panel, stop any other UART client and run these commands from the repository root. The first checks local files, the second reads panel checksums and the last selects the animation and updates metrics for a minute.
+
+```sh
+python3 -I -B AM02-GIF/ekran.py test
+python3 -I -B AM02-GIF/ekran.py stan
+python3 -I -B AM02-GIF/ekran.py gif --sekundy 60
+```
+
+Use `zegar` to select the first clock. After sleep, select `gif` again and swipe from stats to the clock. On Windows use `AM02-GIF/Pokaz-GIF.cmd` or `AM02-GIF/Pokaz-zegar.cmd`. The original `am02.py` and its systemd service select the first clock.
+
+**Persistent writes** occur only with `wgraj` (install the bundled GIF and second layout) and `przywroc` (restore the stock UI 3 layout, leaving the GIF unused). These CLI commands run without an additional prompt. Read the [checksums and recovery notes](AM02-GIF/START.md) first. Use stable power. An interruption can damage the second layout. UI 2 did not answer the file checks. No firmware updater is included.
+
 ## Try it without hardware
 
 Use Python 3.9 or later. The program uses only the standard library. The tests and preview leave the serial port closed. The command-line messages are in Polish.
@@ -55,4 +73,4 @@ Both platforms report CPU usage and RAM. Linux also checks sysfs for CPU frequen
 
 The link runs at 115200 baud, 8N1. A request has a four-byte little-endian CRC-32 followed by 249 bytes of payload. Command 1 identifies the controller and command 2 updates the screen. To wake the display, the vendor client sets bytes 13 and 14 to one after calculating the request CRC. The reply contains the checksum of the payload as received, including those flags. The last byte of a telemetry reply reports the display state.
 
-[Test vectors](frames.json) use normalized timestamps and readings. This independent project contains no AYANEO executables, firmware or drivers. Custom pixel graphics remain unexplored.
+[Test vectors](frames.json) use normalized timestamps and readings. This independent project contains no AYANEO executables, firmware images or drivers. The UI 3 folder includes one original and one modified AWTK clock layout. The panel decodes the GIF locally.

@@ -6,6 +6,24 @@ Program do odświeżania fabrycznego panelu bez AYASpace. Działa z Pythonem 3.9
 
 **Przed zmianą systemu** skopiuj projekt na zewnętrzny nośnik. Sprawdź program z uruchomionego z USB Linuksa. Zachowaj też kopię własnych danych. Dołączone narzędzia nie instalują Linuksa, nie zmieniają partycji i nie aktualizują firmware.
 
+## Animacja HOME LAB na UI 3
+
+![Animacja HOME LAB na drugim zegarze](AM02-GIF/AM02-home-lab.gif)
+
+[Instrukcja i przywracanie zegara](AM02-GIF/START.md) · [Wyniki testów](AM02-GIF/WYNIKI.md)
+
+Na AM02 z już wgraną animacją zatrzymaj inny program korzystający z portu, w tym usługę `am02-panel`, jeśli działa. W systemie Omarchy z katalogu repozytorium wykonaj kolejno sprawdzenie plików lokalnych, odczyt sum z urządzenia i wybór drugiego zegara.
+
+```bash
+python3 -I -B AM02-GIF/ekran.py test
+sudo python3 -I -B AM02-GIF/ekran.py stan
+sudo python3 -I -B AM02-GIF/ekran.py gif --sekundy 60
+```
+
+W Windows uruchom [Pokaz-GIF.cmd](AM02-GIF/Pokaz-GIF.cmd). Jeśli widzisz statystyki, przesuń palcem do zegara. Po wybudzeniu może wrócić pierwszy zegar. Wtedy powtórz wybór GIF-a. Samo przełączanie widoku nie zapisuje plików w panelu. Program `am02.py` i jego usługa systemd wybierają pierwszy zegar.
+
+**Tylko dla zgodnego UI 3.** Przed pierwszą instalacją przeczytaj [opis trwałego zapisu](AM02-GIF/START.md). Polecenia `wgraj` i `przywroc` modyfikują pliki w panelu bez dodatkowego pytania w terminalu. Program nie aktualizuje UI 2.
+
 ## Windows
 
 * **Panel-Windows.cmd** uruchamia dane na żywo. Jeśli ekran jest wygaszony, program włączy go jednorazowo. Pozostaw okno otwarte. Ctrl+C zatrzymuje odświeżanie i zwalnia COM1.

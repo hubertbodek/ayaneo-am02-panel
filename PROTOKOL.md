@@ -55,7 +55,7 @@ Identyfikacja to `51 8F 5A 69 01` i 248 zer. Odpowiedź na tym komputerze to `51
 | 121, 122 | u8 × 2 | Język 1 dla angielskiego i styl interfejsu |
 | 123 | u16 | Rok lokalny |
 | 125–130 | u8 × 6 | Miesiąc, dzień, dzień tygodnia (0 niedziela), godzina, minuta, sekunda |
-| 131, 132 | u8 × 2 | Styl zegara i tryb 24-godzinny |
+| 131, 132 | u8 × 2 | Styl zegara (0 pierwszy, 1 drugi) i tryb 24-godzinny |
 | 133, 149, 165 | ciągi bajtów | Pola pogody, do 15 znaków ASCII i zero. Bajty 149 oraz 165 rozpoczynają napisy potwierdzone w prawym górnym rogu zegara |
 
 Pozostałe pola prototyp zeruje. Pole TDP to liczba do narysowania. Zmiana liczby w pakiecie nie jest poleceniem ustawienia limitu mocy procesora.
@@ -65,8 +65,8 @@ Pozostałe pola prototyp zeruje. Pole TDP to liczba do narysowania. Zmiana liczb
 | Bajt | Interpretacja |
 |---|---|
 | 0–3 | CRC otrzymanego ładunku żądania |
-| 4 | Powtórzony typ 1 albo 2 |
-| 16–19 | Na tym panelu przy typie 2 odczytano liczbę 2, znaczenie nieustalone |
+| 4–7 | Typ polecenia jako u32 |
+| 16–19 | Wersja interfejsu w odpowiedzi typu 2. Odczytano 2 oraz 3 po aktualizacji |
 | 20–23, 24–27 | Kod zdarzenia oraz wartość. Odnotowano m.in. kod 3 z wartościami 25 i 48 |
 | 28 | Dla telemetrii 0 oznacza wygaszenie, 1 oznacza włączony ekran |
 
@@ -80,4 +80,10 @@ Po przypadkowym wygaszeniu ekranu odpowiedź typu 2 kończyła się zerem. Po wy
 
 Sprawdzono program w Alpine Linux 6.12.115 w QEMU, z emulowanym DMI i UART 0x3F8. Po teście z symulowanym panelem połączono UART maszyny wirtualnej z rzeczywistym COM1 przez ograniczony most na Windowsie. Fizyczny kontroler potwierdził 2 zapytania identyfikacyjne i 10 ramek telemetrii. Pozostaje sprawdzić wykrywanie sprzętu, uprawnienia, czujniki oraz usługę systemd po natywnym uruchomieniu Linuksa na AM02.
 
-Użytkownik potwierdził zmianę napisu w rogu zegara z „AYANEO AM02” na „HOME LAB NODE 01”. Zbadano aktualizację fabrycznych widoków, zegara oraz włączenie panelu. Nie potwierdzono swobodnego wysyłania pikseli ani zastąpienia całego interfejsu. Pakiet nie zawiera binariów producenta ani operacji aktualizacji firmware.
+Użytkownik potwierdził zmianę napisu w rogu zegara z „AYANEO AM02” na „HOME LAB NODE 01”. Na UI 3 potwierdził też ruch animacji HOME LAB. [Wyniki testów UI 3](AM02-GIF/WYNIKI.md).
+
+## Drugi zegar i GIF w UI 3
+
+Pierwszy zegar pozostaje fabryczny. W drugim układzie ciemnego motywu ostatnim elementem widoku jest kontrolka AWTK typu `gif` o wymiarach 960 × 400 px. Panel odtwarza lokalny plik `am02lab.gif`. Do ponownego wyboru widoku wystarczy zwykła telemetria z bajtem 131 ustawionym na 1 przed obliczeniem CRC.
+
+Na tym egzemplarzu UI 2 nie odpowiedział na kontrolę pojedynczego zasobu. UI 3 potwierdził odczyt CRC i zapis. Klient ogranicza zapis do animacji HOME LAB oraz drugiego układu zegara. Sprawdza SHA-256 lokalnych plików, CRC32 zasobów panelu, wersję UI i stan podświetlenia. Weryfikacja obejmuje sumy poszczególnych bloków oraz końcową sumę zamkniętego pliku. Zapis układu zaczyna się dopiero po potwierdzeniu całego obrazu. Przywracanie dotyczy układu UI 3. Pakiet nie wgrywa firmware.
