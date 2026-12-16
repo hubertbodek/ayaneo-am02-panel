@@ -1,0 +1,35 @@
+[Unit]
+Description=AYANEO AM02 panel for T3 Code (%i)
+After=systemd-udev-trigger.service
+Conflicts=am02-panel.service
+ConditionPathExists=/dev/ttyS0
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=%i
+SupplementaryGroups=uucp
+DevicePolicy=closed
+DeviceAllow=/dev/ttyS0 rw
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/am02/am02.py --run --wake --t3 /home/%i/.t3/userdata --quiet
+Restart=on-failure
+RestartSec=10
+KillSignal=SIGINT
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindReadOnlyPaths=/home/%i/.t3/userdata
+InaccessiblePaths=-/home/%i/.t3/userdata/secrets -/home/%i/.t3/userdata/attachments -/home/%i/.t3/userdata/logs
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET
+IPAddressAllow=localhost
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

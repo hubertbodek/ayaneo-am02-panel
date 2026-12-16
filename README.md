@@ -4,7 +4,11 @@
 
 Drive the built-in screen on the AYANEO Retro Mini PC AM02 from Python, even on a headless server. Show CPU load, RAM and local time, wake a blank screen, or put two short labels in the top-right corner of the clock. The controller draws the built-in layouts.
 
-**Experimental.** Tested on one AM02 with a Ryzen 7 8845HS. Windows communicated directly with the panel. An Alpine Linux VM sent ten telemetry packets through a Windows serial bridge and the physical controller acknowledged all ten. Native Linux port detection, sensor availability and the systemd unit still need testing on an AM02 booted into Linux.
+**Experimental.** Tested on one AM02 with a Ryzen 7 8845HS. On native Omarchy Linux the client detected `/dev/ttyS0`, read CPU and GPU sensors and received 15 valid telemetry replies in a 17-second test. The [T3 Code service](am02-t3@.service) also received a valid reply with the display on.
+
+## T3 Code clock
+
+Run `python3 -I -B am02.py --preview --t3 "$HOME/.t3/userdata"` to preview without opening the UART. The clock shows local agent activity and cycles through CPU load, RAM and uptime every five seconds. This mode checks the loopback API and reads aggregate counts from T3 Code's SQLite database in read-only mode. Tested with 0.1.16. A schema change can cause `T3 ?`. See the [service setup and labels in Polish](README.pl.md#zegar-z-t3-code). Only run one panel service at a time.
 
 ## HOME LAB animation on UI 3
 

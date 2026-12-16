@@ -3,9 +3,12 @@
 import argparse
 import contextlib
 import datetime
+import http.client
+import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import struct
 import sys
 import time
@@ -57,7 +60,12 @@ def validate(tx, rx):
 
 
 def identify(port):
-    return validate(PROBE, port.transfer(PROBE))
+    reply = port.transfer(PROBE)
+    # Native Linux on AM02 can return 29 zero bytes just after opening ttyS0.
+    if sys.platform.startswith("linux") and reply == bytes(29):
+        time.sleep(0.6)
+        reply = port.transfer(PROBE)
+    return validate(PROBE, reply)
 
 
 def linux_target(root=Path("/sys")):
@@ -290,6 +298,66 @@ def text_fields(path, m):
     return lines
 
 
+def t3_activity(database):
+    # A subagent with its own T3 thread is already counted in the runs table.
+    with contextlib.closing(sqlite3.connect(
+            database.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.1)) as db:
+        counts = dict(db.execute("""
+            SELECT status, count(*) FROM (
+                SELECT status FROM orchestration_v2_projection_runs
+                WHERE completed_at IS NULL AND status IN
+                    ('preparing','starting','running','waiting','queued')
+                UNION ALL
+                SELECT status FROM orchestration_v2_projection_subagents
+                WHERE child_thread_id IS NULL AND completed_at IS NULL
+                    AND status IN ('pending','starting','running','waiting')
+            ) GROUP BY status
+        """))
+    active = sum(counts.get(k, 0) for k in ('preparing', 'starting', 'running'))
+    waiting = counts.get('waiting', 0)
+    queued = counts.get('queued', 0) + counts.get('pending', 0)
+    if active:
+        return f"T3 RUN {active}"
+    if waiting:
+        return f"T3 WAIT {waiting}"
+    if queued:
+        return f"T3 Q {queued}"
+    return "T3 IDLE"
+
+
+def t3_status(folder):
+    try:
+        runtime = json.loads((folder / "server-runtime.json").read_text())
+        port = runtime["port"]
+        if type(port) is not int or not 1 <= port <= 65535:
+            return "T3 ?"
+        with contextlib.closing(http.client.HTTPConnection(
+                "127.0.0.1", port, timeout=0.35)) as conn:
+            conn.request("GET", "/api/auth/session")
+            response = conn.getresponse()
+            if response.status != 200 or "authenticated" not in json.loads(response.read(4096)):
+                return "T3 ?"
+    except (OSError, http.client.HTTPException):
+        return "T3 OFF"
+    except (ValueError, KeyError, TypeError):
+        return "T3 ?"
+    try:
+        return t3_activity(folder / "statev2.sqlite")
+    except (OSError, sqlite3.Error):
+        return "T3 ?"
+
+
+def t3_fields(status, m, elapsed):
+    page = int(elapsed // 5) % 3
+    if page == 0:
+        detail = f"CPU {m['cpu']:.0f}%"
+    elif page == 1:
+        detail = f"RAM {m['used']}/{m['total']}G"
+    else:
+        detail = "UP " + uptime()
+    return ["HOMELAB", status, detail]
+
+
 def run(args):
     if not WINDOWS and not sys.platform.startswith("linux"):
         raise PanelError("Obsługiwane systemy to Windows i Linux.")
@@ -297,7 +365,7 @@ def run(args):
         start = cpu_times()
         time.sleep(0.5)
         m, _ = measure(start)
-        labels = text_fields(args.status, m)
+        labels = t3_fields(t3_status(args.t3), m, 0) if args.t3 else text_fields(args.status, m)
         tx = telemetry(datetime.datetime.now(), m, labels)
         print("Tekst zegara | " + " | ".join(line[:15] for line in labels[1:]))
         print(f"Podgląd bez użycia UART. {m}\n{len(tx)} B, CRC {tx[:4].hex(' ')}")
@@ -318,12 +386,25 @@ def run(args):
         previous = None
         count = failures = 0
         wake_pending = args.wake
+        next_check = 0
+        status = None
         while True:
             time.sleep(0.55 if count == 0 else args.interval)
             m, last = measure(last)
             now = datetime.datetime.now()
             wake = wake_pending and previous == 0
-            tx = telemetry(now, m, text_fields(args.status, m), wake=wake)
+            if args.t3:
+                tick = time.monotonic()
+                if tick >= next_check:
+                    current = t3_status(args.t3)
+                    if status != current:
+                        print(current, flush=True)
+                    status = current
+                    next_check = tick + 3
+                labels = t3_fields(status, m, tick - start)
+            else:
+                labels = text_fields(args.status, m)
+            tx = telemetry(now, m, labels, wake=wake)
             try:
                 reply = validate(tx, port.transfer(tx))
             except PanelError as e:
@@ -375,7 +456,10 @@ def main():
     parser.add_argument("--wake", action="store_true", help="włącz wygaszony ekran jednorazowo")
     parser.add_argument("--seconds", type=int, default=0, help="czas działania w sekundach, 0 = bez limitu")
     parser.add_argument("--interval", type=float, default=1.0, help="przerwa między ramkami, 0.5–5 s")
-    parser.add_argument("--status", type=Path, help="plik z maksymalnie trzema liniami tekstu ASCII")
+    display = parser.add_mutually_exclusive_group()
+    display.add_argument("--status", type=Path, help="plik z maksymalnie trzema liniami tekstu ASCII")
+    display.add_argument("--t3", type=Path, metavar="USERDATA",
+                         help="stan T3 Code, CPU, RAM i czas pracy (katalog ~/.t3/userdata)")
     parser.add_argument("--events", action="store_true", help="wypisuj zdarzenia panelu")
     parser.add_argument("--quiet", action="store_true", help="tylko zmiany stanu i błędy")
     args = parser.parse_args()

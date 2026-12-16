@@ -37,6 +37,8 @@ Punkty odniesienia do dalszej analizy podano jako RVA, czyli przesunięcia od ba
 
 Identyfikacja to `51 8F 5A 69 01` i 248 zer. Odpowiedź na tym komputerze to `51 8F 5A 69 01` i 24 zera. Stan ekranu odczytujemy dopiero z odpowiedzi na telemetrię.
 
+Na natywnym Linuksie (Omarchy, `/dev/ttyS0`) po otwarciu portu pierwsza odpowiedź miała 29 zer. Cztery kolejne próby co 0,6 s zwróciły poprawną identyfikację. Dlatego tylko po dokładnie 29 zerach klient linuksowy ponawia identyfikację raz po 0,6 s. Nadal wymaga poprawnego CRC i typu przed wysłaniem telemetrii.
+
 ### Żądanie od komputera
 
 | Bajt | Typ | Znaczenie |

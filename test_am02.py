@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
+import sqlite3
 import am02
 
 
@@ -19,6 +21,58 @@ class Tests(unittest.TestCase):
         self.assertEqual(tx, am02.PROBE)
         self.assertEqual(tx[:4], am02.crc(tx))
         self.assertEqual(am02.validate(tx, rx), rx)
+
+    @patch.object(am02.sys, "platform", "linux")
+    @patch.object(am02.time, "sleep")
+    def test_linux_zero_probe(self, sleep):
+        tx, rx = self.samples["probe"]
+        port = Mock()
+        port.transfer.side_effect = [bytes(29), rx]
+        self.assertEqual(am02.identify(port), rx)
+        self.assertEqual([c.args for c in port.transfer.call_args_list], [(tx,), (tx,)])
+        port.transfer.side_effect = [bytes(29), bytes(29)]
+        self.assertRaises(am02.PanelError, am02.identify, port)
+        port.transfer.side_effect = [b"!" * 29]
+        self.assertRaises(am02.PanelError, am02.identify, port)
+
+    @patch.object(am02.http.client, "HTTPConnection")
+    def test_t3(self, connection):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            self.assertEqual(am02.t3_status(folder), "T3 OFF")
+            (folder/"server-runtime.json").write_text('{"port":3773}')
+            response = connection.return_value.getresponse.return_value
+            response.status = 200
+            response.read.return_value = b'{"authenticated":false}'
+            dbpath = folder/"statev2.sqlite"
+            self.assertEqual(am02.t3_status(folder), "T3 ?")
+            self.assertFalse(dbpath.exists())
+            db = sqlite3.connect(dbpath, isolation_level=None)
+            try:
+                db.executescript("""
+                    CREATE TABLE orchestration_v2_projection_runs(status, completed_at);
+                    CREATE TABLE orchestration_v2_projection_subagents(status, completed_at, child_thread_id);
+                    INSERT INTO orchestration_v2_projection_runs VALUES ('completed',1);
+                """)
+                self.assertEqual(am02.t3_status(folder), "T3 IDLE")
+                db.execute("INSERT INTO orchestration_v2_projection_runs VALUES ('queued',NULL)")
+                self.assertEqual(am02.t3_status(folder), "T3 Q 1")
+                db.execute("INSERT INTO orchestration_v2_projection_runs VALUES ('waiting',NULL)")
+                self.assertEqual(am02.t3_status(folder), "T3 WAIT 1")
+                db.execute("INSERT INTO orchestration_v2_projection_runs VALUES ('running',NULL)")
+                db.execute("""INSERT INTO orchestration_v2_projection_subagents VALUES
+                              ('running',NULL,NULL), ('running',NULL,'child'), ('running',1,NULL)""")
+                self.assertEqual(am02.t3_status(folder), "T3 RUN 2")
+                connection.return_value.request.side_effect = ConnectionRefusedError()
+                self.assertEqual(am02.t3_status(folder), "T3 OFF")
+            finally:
+                db.close()
+
+    @patch.object(am02, "uptime", return_value="1d 02h")
+    def test_t3_labels(self, uptime):
+        for sec, label in [(0, "CPU 42%"), (5, "RAM 7/30G"), (10, "UP 1d 02h"), (15, "CPU 42%")]:
+            labels = am02.t3_fields("T3 RUN 2", dict(cpu=42, used=7, total=30), sec)
+            self.assertEqual(labels[1:], ["T3 RUN 2", label])
 
     def test_protocol_frames(self):
         for name, (tx, rx) in self.samples.items():

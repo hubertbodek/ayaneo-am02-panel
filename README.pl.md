@@ -73,6 +73,37 @@ Każda linia mieści do 15 znaków ASCII w ramce. Panel może wizualnie skracać
 
 Zewnętrzny skrypt może podmieniać plik z prawdziwym statusem. Nie wpisuj do niego kluczy, tokenów ani poufnych nazw zadań. Program niczego nie wysyła do internetu. Obsługa dotyku jest obserwacyjna. Opcja `--events` wypisuje zdarzenia, bez wykonywania poleceń z panelu.
 
+## Zegar z T3 Code
+
+Na pierwszym zegarze górny napis pokazuje stan lokalnego serwera. Dolny co 5 sekund zmienia się między CPU, RAM i czasem pracy komputera. Jeśli widzisz stronę statystyk, przesuń palcem do zegara. Podgląd bez otwierania portu działa również przy aktywnej usłudze.
+
+```bash
+python3 -I -B am02.py --preview --t3 "$HOME/.t3/userdata"
+```
+
+| Napis | Znaczenie |
+|---|---|
+| `T3 IDLE` | Serwer odpowiada, brak aktywnych zadań. |
+| `T3 RUN 2` | Dwa uruchamiane lub wykonywane zadania agentów. |
+| `T3 WAIT 1` | Jedno zadanie oczekuje, np. na odpowiedź użytkownika. |
+| `T3 Q 1` | Jedno zadanie czeka w kolejce. |
+| `T3 OFF` | Brak pliku uruchomieniowego lub odpowiedzi serwera. |
+| `T3 ?` | Nie udało się odczytać stanu, np. po zmianie schematu SQLite. |
+
+Przy różnych stanach pierwszeństwo ma RUN, potem WAIT i Q. Licznik obejmuje wszystkie projekty w tej instancji T3 i podagentów bez własnego wątku. Skrypt co około 3 sekundy sprawdza lokalne API na 127.0.0.1 i odczytuje liczniki z `statev2.sqlite` w trybie tylko do odczytu. Nie pobiera treści rozmów. Sprawdzone z T3 Code 0.1.16. Tryb `--t3` działa zamiennie z `--status`.
+
+Po sprawdzeniu portu według instrukcji poniżej wybierz jedną usługę dla UART. Wariant T3 zakłada katalog `/home/$USER/.t3/userdata`, grupę `uucp` i port `/dev/ttyS0`. Jeśli używasz już usługi `am02-panel`, wyłącz ją przed zmianą.
+
+```bash
+sudo install -Dm644 am02.py /usr/local/lib/am02/am02.py
+sudo install -m644 am02-t3@.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now "am02-t3@$USER.service"
+journalctl -u "am02-t3@$USER.service" -b -n 15 --no-pager
+```
+
+Po zmianie skryptu zainstaluj go ponownie i wykonaj `sudo systemctl restart "am02-t3@$USER.service"`. Przed ręcznym użyciem UART zatrzymaj usługę przez `sudo systemctl stop "am02-t3@$USER.service"`. Polecenie `sudo systemctl disable --now "am02-t3@$USER.service"` wyłącza też autostart.
+
 ## Automatyczny start na Omarchy lub Archu
 
 Ten krok jest opcjonalny. Wykonaj go po udanym teście fizycznym na docelowym Linuksie. Szablon usługi zakłada port `/dev/ttyS0`, grupę `uucp` i interpreter `/usr/bin/python3`. Sprawdź wynik `--check` i uprawnienia urządzenia.
