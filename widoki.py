@@ -16,10 +16,12 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import doba
 import sygnal
+import zmiana
 
 WIDOKI = {
     "doba": (doba, "wykres pracy agentów z ostatnich sześciu godzin"),
     "sygnal": (sygnal, "cały ekran jako lampka: w toku, gotowe, czeka"),
+    "zmiana": (zmiana, "lis, żaba i sowa przy biurkach"),
 }
 DOMYSLNY = "doba"
 WYBOR = Path.home() / ".config/am02/widok"

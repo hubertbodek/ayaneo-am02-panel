@@ -18,19 +18,23 @@ import panel as a
 CLOCK = "ui/clock_page2.bin"
 FIRST = "ui/clock_page.bin"
 GIF = "images/xx/am02lab.gif"
+SPRITES = "images/xx/am02zmiana.png"
 PREFIX = "/data/app/minipc-screen-launcher/assets/default/raw/"
 STOCK = "clock-stock.bin"
 MOD = "clock-gif.bin"
 WIDOKI = "clock-widoki.bin"
 ART = "AM02-home-lab.gif"
+ZMIANA = "zmiana.png"
 HASH = {
     STOCK: "69c967b6da908d97884460da255e626a8833a3ab2112463f420eef61dc483ee7",
     MOD: "fca0d0be17db65d0f167f5c21368d05b5402e77968dbf45c90efab91049e5c9d",
-    WIDOKI: "82e8fc34b497a2de336a052b1766f7d8cc53ee69d56c64fbc87db390ad2b01fc",
+    WIDOKI: "89956925d1083e136bee404d54dbffd710cc4297eea42f0161cf04ad5a0f2890",
     ART: "d4351d474558b9ad1591f5723876ad39fca28a92a5edb786b761fdf0e4706cc5",
+    ZMIANA: "2cce53ecfab7da4ed8dc5d996253cad2e6b2934a014f48223cc89824c482bd6a",
 }
 FIRST_CRC = 0x7EDA04AC
-OLD_DOBA = 0x54B4EBF0  # sam wykres, sprzed wspólnego układu widoków
+# Wcześniejsze układy widoków: sam wykres, potem Doba z Sygnałem.
+OLD_VIEWS = (0x54B4EBF0, 0x51DDA9F5)
 BLOCK = 4096
 
 
@@ -57,8 +61,8 @@ def frame(op, key=None, size=0, crc=0, progress=0):
         require(key is None and size == crc == 0, "Restart nie ma parametrów.")
     else:
         require(
-            (op == 10 and key in (CLOCK, GIF, FIRST))
-            or (op == 8 and key in (CLOCK, GIF)),
+            (op == 10 and key in (CLOCK, GIF, SPRITES, FIRST))
+            or (op == 8 and key in (CLOCK, GIF, SPRITES)),
             "Niedozwolony zasób.",
         )
         name = (PREFIX + key).encode("ascii")
@@ -92,7 +96,8 @@ def check(port, key):
 
 def send(port, key, code):
     require(
-        (key == CLOCK and code in (STOCK, MOD, WIDOKI)) or (key == GIF and code == ART),
+        (key == CLOCK and code in (STOCK, MOD, WIDOKI))
+        or (key, code) in ((GIF, ART), (SPRITES, ZMIANA)),
         "Brak dozwolonej pary plików.",
     )
     data = asset(code)
@@ -199,6 +204,7 @@ def run(port, action, seconds=0):
         return
     clock, image = preflight(port)
     if action == "stan":
+        check(port, SPRITES)
         return
     if action == "restart":
         restart_ui(port)
@@ -219,19 +225,24 @@ def run(port, action, seconds=0):
             return
         require(
             clock
-            in (0, 0xEA24FCC7, OLD_DOBA, zlib.crc32(asset(WIDOKI)), *partial(WIDOKI)),
+            in (0, 0xEA24FCC7, *OLD_VIEWS, zlib.crc32(asset(WIDOKI)), *partial(WIDOKI)),
             "Inny układ zegara. Nie nadpisuję go.",
         )
         replace_clock(port, STOCK)
         return
     if action == "widoki":
-        if clock == zlib.crc32(asset(WIDOKI)):
-            print("Układ widoków jest już na panelu.")
-            return
+        views = zlib.crc32(asset(WIDOKI))
         require(
-            clock in (stock, zlib.crc32(asset(MOD)), OLD_DOBA, *partial(WIDOKI)),
+            clock in (stock, views, zlib.crc32(asset(MOD)), *OLD_VIEWS, *partial(WIDOKI)),
             "Zegar różni się od znanych wersji.",
         )
+        # Najpierw obrazek. Stary układ go nie używa, więc przerwa nie szkodzi.
+        sprites = check(port, SPRITES)
+        if sprites != zlib.crc32(asset(ZMIANA)):
+            replace_image(port, SPRITES, ZMIANA, sprites)
+        if clock == views:
+            print("Układ widoków jest już na panelu.")
+            return
         replace_clock(port, WIDOKI)
         return
     data = asset(ART)
@@ -245,13 +256,7 @@ def run(port, action, seconds=0):
         print("Pliki już są na panelu.")
         return
     if image != zlib.crc32(data):
-        valid = {zlib.crc32(data[:n]) for n in range(0, len(data), BLOCK)}
-        require(image in valid, "Obcy plik graficzny. Nie nadpisuję go.")
-        try:
-            send(port, GIF, ART)
-        finally:
-            show(port, 0)
-            restart_ui(port)
+        replace_image(port, GIF, ART, image)
     require(
         check(port, GIF) == zlib.crc32(data) and check(port, CLOCK) == stock,
         "Niewłaściwe zasoby przed zmianą.",
@@ -263,6 +268,16 @@ def partial(code):
     """Sumy układu przerwanego na granicy bloku."""
     data = asset(code)
     return {zlib.crc32(data[:n]) for n in range(BLOCK, len(data), BLOCK)}
+
+
+def replace_image(port, key, code, current):
+    """Wysyła obrazek, jeśli na panelu go nie ma albo jest ucięty."""
+    require(current in (0, *partial(code)), "Obcy plik graficzny. Nie nadpisuję go.")
+    try:
+        send(port, key, code)
+    finally:
+        show(port, 0)
+        restart_ui(port)
 
 
 def replace_clock(port, code):

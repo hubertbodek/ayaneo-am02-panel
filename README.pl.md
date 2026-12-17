@@ -94,14 +94,15 @@ python3 -I -B am02.py --preview --t3 "$HOME/.t3/userdata"
 
 Przy różnych stanach pierwszeństwo ma RUN, potem WAIT i Q. Licznik obejmuje wszystkie projekty w tej instancji T3 i podagentów bez własnego wątku. Skrypt co około 3 sekundy sprawdza lokalne API na 127.0.0.1 i odczytuje liczniki z `statev2.sqlite` w trybie tylko do odczytu. Nie pobiera treści rozmów. Sprawdzone z T3 Code 0.1.16. Tryb `--t3` działa zamiennie z `--status`.
 
-### Widoki Doba i Sygnał
+### Widoki ekraniku
 
 * **doba** to wykres pracy agentów z ostatnich sześciu godzin. Słupek to zadanie, jego wysokość to czas pracy. Claude rysuje się nad osią, pozostali agenci pod nią. Na prawo od czerwonej kreski widać, kto pracuje i od kiedy. Czerwone pole oznacza agenta, który czeka na odpowiedź, zielone zadania skończone i jeszcze nieotwarte.
 * **sygnal** zamienia cały ekran w lampkę. Ciemny ekran oznacza, że agenci pracują albo nic się nie dzieje. Zielony oznacza zadania skończone i jeszcze nieotwarte. Pomarańczowy oznacza agenta, który czeka na odpowiedź, a ciemniejszy pasek wypełnia ekran w 15 minut.
+* **zmiana** to biuro w pikselach. Lis to Claude, żaba Codex, sowa agy. Zapalona lampa i czas pod biurkiem mówią, kto pracuje i od kiedy. Skończone i nieotwarte zadania rosną na biurku jako stos kartek. Agent, który czeka na odpowiedź, podchodzi do okna i macha. Za oknem jest dzień albo noc, zależnie od pory roku.
 
-Po 22:00, gdy nic nie działa, oba widoki przygasają. Na panel nie trafiają tytuły wątków ani nazwy projektów.
+Po 22:00, gdy nic nie działa, widoki przygasają. Na panel nie trafiają tytuły wątków ani nazwy projektów.
 
-Widoki wymagają UI 3 i jednorazowego wgrania układu drugiego zegara. Zapis jest trwały i zastępuje układ HOME LAB, jeśli był wgrany. Przeczytaj najpierw [opis zapisu i przywracania](AM02-GIF/START.md). Potem panel dostaje już tylko zwykłą telemetrię.
+Widoki wymagają UI 3 i jednorazowego wgrania układu drugiego zegara oraz obrazka widoku Zmiana. Zapis jest trwały i zastępuje układ HOME LAB, jeśli był wgrany. Przeczytaj najpierw [opis zapisu i przywracania](AM02-GIF/START.md). Potem panel dostaje już tylko zwykłą telemetrię.
 
 ```bash
 python3 -I -B widoki.py sygnal
@@ -129,7 +130,7 @@ Po sprawdzeniu portu według instrukcji poniżej wybierz jedną usługę dla UAR
 
 ```bash
 mkdir -p "$HOME/.config/am02"
-sudo install -Dm644 -t /usr/local/lib/am02 am02.py doba.py sygnal.py
+sudo install -Dm644 -t /usr/local/lib/am02 am02.py doba.py sygnal.py zmiana.py
 sudo install -m755 -t /usr/local/lib/am02 widoki.py
 sudo ln -sf /usr/local/lib/am02/widoki.py /usr/local/bin/ekranik
 sudo install -m644 am02-t3@.service /etc/systemd/system/

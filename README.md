@@ -12,12 +12,13 @@ Run `python3 -I -B am02.py --preview --t3 "$HOME/.t3/userdata"` to preview witho
 
 ### Agent views
 
-`--widok FILE` draws one of two full-screen views. The file holds the view name and `widoki.py NAME` writes it, so switching takes a few seconds and writes nothing to the panel.
+`--widok FILE` draws one of three full-screen views. The file holds the view name and `widoki.py NAME` writes it, so switching takes a few seconds and writes nothing to the panel.
 
 * `doba` charts the last six hours of agent work. Each bar is one task and its height is the duration. Claude sits above the axis, other agents below.
 * `sygnal` turns the whole screen into a lamp. Dark means agents are working or idle, green means finished threads you have not opened yet, orange means an agent waits for an answer.
+* `zmiana` is a pixel-art office. The fox is Claude, the frog is Codex, the owl is agy. Lamps show who works and for how long, finished threads pile up as paper, and an agent who waits for an answer walks up to the window and waves.
 
-Both need UI 3 and a one-time, persistent install of a second clock layout with `AM02-GIF/ekran.py widoki`, which replaces the HOME LAB layout. The bundled `am02-t3@.service` uses these views. Remove `--widok` from it if the layout is not installed. The owner confirmed both on a physical AM02. [Setup in Polish](README.pl.md#widoki-doba-i-sygnał).
+All need UI 3 and a one-time, persistent install of a second clock layout and one image with `AM02-GIF/ekran.py widoki`, which replaces the HOME LAB layout. The bundled `am02-t3@.service` uses these views. Remove `--widok` from it if the layout is not installed. The owner confirmed all three on a physical AM02. [Setup in Polish](README.pl.md#widoki-ekraniku).
 
 ## HOME LAB animation on UI 3
 
@@ -35,7 +36,7 @@ python3 -I -B AM02-GIF/ekran.py gif --sekundy 60
 
 Use `zegar` to select the first clock. After sleep, select `gif` again and swipe from stats to the clock. On Windows use `AM02-GIF/Pokaz-GIF.cmd` or `AM02-GIF/Pokaz-zegar.cmd`. The original `am02.py` and its systemd service select the first clock.
 
-**Persistent writes** occur only with `wgraj` (install the bundled GIF and second layout), `widoki` (install the layout with the agent views) and `przywroc` (restore the stock UI 3 layout, leaving the GIF unused). These CLI commands run without an additional prompt. Read the [checksums and recovery notes](AM02-GIF/START.md) first. Use stable power. An interruption can damage the second layout. UI 2 did not answer the file checks. No firmware updater is included.
+**Persistent writes** occur only with `wgraj` (install the bundled GIF and second layout), `widoki` (install the layout with the agent views and its image) and `przywroc` (restore the stock UI 3 layout, leaving the GIF unused). These CLI commands run without an additional prompt. Read the [checksums and recovery notes](AM02-GIF/START.md) first. Use stable power. An interruption can damage the second layout. UI 2 did not answer the file checks. No firmware updater is included.
 
 ## Try it without hardware
 

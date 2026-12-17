@@ -2,8 +2,9 @@
 
 Układ wgrywa się raz. Dane przychodzą potem w zwykłej telemetrii: launcher
 składa z pięciu pól ukryty labText, a skrypt fscript rozkłada go na ekran.
-Format ramek opisują doba.py i sygnal.py w katalogu głównym repo. Ramki S, P,
-A i B rysują wykres. Ramka L odsłania leżący na nim widok Sygnał.
+Format ramek opisują doba.py, sygnal.py i zmiana.py w katalogu głównym repo.
+Ramki S, P, A i B rysują wykres. Ramka L odsłania leżący na nim widok Sygnał,
+a ramka Z widok Zmiana, złożony z kafelków obrazka zmiana.png.
 """
 
 import runpy
@@ -14,6 +15,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 import doba
 
+ART = runpy.run_path(str(HERE / "build-zmiana.py"))
+SPRITES = "am02zmiana"      # nazwa obrazka na panelu, bez rozszerzenia
+TICK = 140                  # ms, jedna klatka animacji widoku Zmiana
 AXIS, NOW = 254, 712
 FONT = "SourceHanSansCN_Regular"
 BOLD = "SourceHanSansCN_Bold1"
@@ -21,9 +25,16 @@ BOLD = "SourceHanSansCN_Bold1"
 # Firmware ma AWTK z listopada 2022. Nie zna widget_get_child, a "var" w gałęzi,
 # która się nie wykonała, wywraca cały silnik. Stąd nazwy i zmienne globalne.
 # u0-u94 słupki nad osią, d0-d94 pod osią, n0-n6 godziny, t0-t6 ich kreski.
+# Mnożenie daje liczbę z ułamkiem, więc przed str() potrzebne jest int(). Zły
+# opis wycinka obrazka (#xywh) przerywa cały program, dlatego liczby do niego
+# pochodzą tylko z tablic, a pola ramki są ograniczane.
+# Zmiana: b0-b2 biurka, k0-k17 kartki, c0-c89 litery.
 OPEN = """
 i=0
 w=0
+v=0
+h=0
+x=0
 for(i=0;i<%(slots)d;i=i+1){
  w=widget_create('view','b',%(first)d-i*%(step)d,0,5,0)
  widget_set(w,'name','u'+str(i))
@@ -45,7 +56,31 @@ global.dn=''
 global.da=''
 global.db=''
 global.dl=''
-start_timer(200)
+for(i=0;i<%(pages)d;i=i+1){
+ v=int(floor(i/%(stack)d))
+ h=i-v*%(stack)d
+ x=int(substr('%(desks)s',v*3,3))+%(page_x)d+(h%%2)*4
+ w=widget_create('view','zp',x,260-h*8,28,4)
+ widget_set(w,'name','k'+str(i))
+ widget_set(w,'style:normal:bg_color','#f4e9cf')
+ widget_set(w,'visible',false)
+ w=widget_create('view','zp',x,264-h*8,28,4)
+ widget_set(w,'name','q'+str(i))
+ widget_set(w,'style:normal:bg_color','#b9a988')
+ widget_set(w,'visible',false)
+}
+for(i=0;i<%(letters)d;i=i+1){
+ w=widget_create('view','zl',0,0,8,8)
+ widget_set(w,'name','c'+str(i))
+ widget_set(w,'visible',false)
+}
+global.zo=0
+global.zf=0
+global.zp=''
+global.zq='%(blank)s'
+global.zk='000000'
+global.zw=-1
+start_timer(%(tick_ms)d)
 """
 
 TIMER = """
@@ -55,12 +90,26 @@ v=0
 h=0
 k=0
 x=0
+f=0
+n=0
+y=0
+g=0
+o=0
+u=0
+a=0
+t=''
+q=''
+r=''
 s=str(widget_get('labText','text'))
 if(s!=global.dz){
  global.dz=s
  c=substr(s,0,1)
  p=substr(s,1,14)+substr(s,19,31)+substr(s,54,22)+substr(s,80,10)
- if(len(s)!=91){widget_set('syg','visible',false)}
+ if(len(s)!=91){
+  widget_set('syg','visible',false)
+  widget_set('zmi','visible',false)
+  global.zo=0
+ }
  if(len(s)!=91||c!=substr(s,90,1)){
   if(len(s)>12){
    widget_set('h1','text','')
@@ -101,8 +150,88 @@ if(s!=global.dz){
    widget_set('prawy','text',trim(substr(p,63,14)))
   }
   widget_set('syg','visible',true)
+  widget_set('zmi','visible',false)
+  global.zo=0
  }
- if(c=='S'||c=='P'||c=='A'||c=='B'){widget_set('syg','visible',false)}
+ if(c=='S'||c=='P'||c=='A'||c=='B'){
+  widget_set('b','visible',true)
+  widget_set('g','visible',true)
+  widget_set('syg','visible',false)
+  widget_set('zmi','visible',false)
+  global.zo=0
+ }
+ if(c=='Z'){
+  if(p!=global.zp){
+   global.zp=p
+   a=int(substr(p,2,1))
+   if(a>3){a=0}
+   widget_set('zm','visible',substr(p,0,1)=='1')
+   widget_set('zo','visible',substr(p,1,1)=='1')
+   widget_set('zc','visible',a>0)
+   widget_set('zs','visible',a>0)
+   for(i=0;i<3;i=i+1){
+    n=int(substr(p,6+i,1))
+    for(h=0;h<%(stack)d;h=h+1){
+     widget_set('k'+str(int(i*%(stack)d+h)),'visible',h<n)
+     widget_set('q'+str(int(i*%(stack)d+h)),'visible',h<n)
+    }
+   }
+   q=substr(p,9,5)+'     '
+   if(a>0){q='     '+substr(p,9,5)}
+   q=q+substr(p,14,2)
+   if(substr(p,14,1)==' '){q=q+'      '}else{q=q+'gotowe'}
+   q=q+substr(p,16,60)
+   if(a==0){q=q+'            '}
+   if(a==1){q=q+'Claude czeka'}
+   if(a==2){q=q+'Codex czeka '}
+   if(a==3){q=q+'agy czeka   '}
+   for(g=0;g<%(groups)d;g=g+1){
+    r=substr('%(places)s',g*11,11)
+    o=int(substr(r,0,2))
+    n=int(substr(r,2,2))
+    t=trim(substr(q,o,n))
+    if(t!=trim(substr(global.zq,o,n))){
+     k=int(substr(r,10,1))
+     u=3
+     h=42
+     if(k>3){
+      u=6
+      h=60
+     }
+     w=0
+     for(i=0;i<len(t);i=i+1){
+      v=index_of('%(glyphs)s',substr(t,i,1))
+      if(v<0){w=w+%(space)d}else{w=w+int(substr('%(widths)s',v*2,2))}
+     }
+     x=int(substr(r,4,3))-int(floor(w*u/2))
+     y=int(substr(r,7,3))
+     r=','+substr('%(inks)s',k*4,4)+','
+     for(i=0;i<n;i=i+1){
+      v=-1
+      w=%(space)d
+      if(i<len(t)){v=index_of('%(glyphs)s',substr(t,i,1))}
+      if(v>=0){
+       w=int(substr('%(widths)s',v*2,2))
+       a='c'+str(o+i)
+       widget_set(a,'x',x)
+       widget_set(a,'y',y)
+       widget_set(a,'w',w*u)
+       widget_set(a,'h',h)
+       widget_set(a,'style:normal:bg_image','%(image)s#xywh('+str(int(int(substr('%(starts)s',v*3,3))*u))+r+str(int(w*u))+','+str(h)+')')
+      }
+      widget_set('c'+str(o+i),'visible',v>=0)
+      x=x+w*u
+     }
+    }
+   }
+   global.zq=q
+  }
+  widget_set('syg','visible',false)
+  widget_set('b','visible',false)
+  widget_set('g','visible',false)
+  widget_set('zmi','visible',true)
+  global.zo=1
+ }
  if(c=='S'){
   f=int(substr(p,0,1))
   n=f/4
@@ -206,12 +335,126 @@ if(s!=global.dz){
   }
  }
 }
+if(global.zo==1){
+ f=global.zf+1
+ if(f>=100000){f=0}
+ global.zf=f
+ p=global.zp
+ r=''
+ for(i=0;i<3;i=i+1){
+  v=int(substr(p,3+i,1))
+  h=0
+  if((f+i*13)%%31<2){h=1}
+  k=i*9
+  if(v==0){
+   k=k+h*2
+   if((f+i*2)%%4<2){k=k+1}
+  }
+  if(v==1){k=k+4+h}
+  if(v==4){k=k+6+h}
+  if(v==5){k=k+8}
+  if(v==2){k=27}
+  if(v==3){k=28}
+  t=str(int(k+10))
+  r=r+t
+  if(t!=substr(global.zk,i*2,2)){
+   widget_set('b'+str(i),'style:normal:bg_image','%(image)s#xywh('+substr('%(desk_tiles)s',k*9,9)+'%(desk_size)s)')
+  }
+  widget_set('s'+str(i),'visible',v==4&&(f+i*3)%%10<6)
+  widget_set('s'+str(i),'y',240-(f+i)%%3*4)
+  k=(f+i*9)%%28
+  widget_set('z'+str(i),'visible',v==5&&k<22)
+  widget_set('z'+str(i),'x',int(substr('%(desks)s',i*3,3))+108+int(floor(k/8))*4)
+  widget_set('z'+str(i),'y',216-int(floor(k/2))*4)
+ }
+ global.zk=r
+ a=int(substr(p,2,1))
+ if(a>0&&a<4){
+  h=f%%12
+  k=3
+  if(f%%6<3){k=4}
+  if(f%%31<2){k=k+2}
+  if(h<2){k=0}
+  if(h==2){k=1}
+  if(h==3){k=2}
+  k=k+a*7-7
+  if(k!=global.zw){
+   global.zw=k
+   widget_set('zs','style:normal:bg_image','%(image)s#xywh('+substr('%(wave_tiles)s',k*9,9)+'%(wave_size)s)')
+  }
+ }
+ widget_set('zd','style:normal:bg_image','%(image)s#xywh('+substr('%(led_tiles)s',f%%9*9,9)+'%(led_size)s)')
+ k=16
+ if(substr(p,3,1)=='0'||substr(p,4,1)=='0'||substr(p,5,1)=='0'){k=24+int(floor(f/2))%%12*4}
+ widget_set('zb','w',k)
+}
 true
 """
 
 
+# Napisy widoku Zmiana: pierwsza litera, ile liter, środek x, góra y, krój.
+PLACES = (
+    (0, 5, 520, 14, "duzy"),        # zegar
+    (5, 5, 112, -4, "sciana"),      # zegar, gdy ktoś czeka
+    (10, 2, 112, 200, "duzy"),      # liczba gotowych
+    (12, 6, 112, 270, "sciana"),    # słowo gotowe
+    (18, 7, 112, 346, "zloty"),
+    (25, 9, 336, 346, "podloga"),   # podpisy biurek
+    (34, 9, 520, 346, "podloga"),
+    (43, 9, 704, 346, "podloga"),
+    (52, 7, 348, 108, "czeka"),
+    (59, 2, 76, 270, "sciana"),     # ilu jeszcze czeka
+    (61, 17, 520, 346, "podloga"),
+    (78, 12, 348, 50, "dymek"),
+)
+
+
+def zmiana():
+    """Położenie kafelków i liter jako napisy o stałym skoku."""
+    _, spots = ART["sheet"]()
+    glyphs, inks = ART["GLYPHS"], list(ART["INKS"])
+    starts, at = [], 0
+    for width, _ in glyphs.values():
+        starts.append(f"{at:03}")
+        at += width
+
+    def tiles(kind, count):
+        return "".join("%03d,%04d," % spots[f"{kind}{i}"] for i in range(count))
+
+    def size(width, height):
+        return f"{width * 4},{height * 4}"
+
+    letters = PLACES[-1][0] + PLACES[-1][1]
+    if any(spots[k][0] for k in inks):
+        raise ValueError("Paski liter muszą zaczynać się od lewej krawędzi.")
+    return {
+        "image": SPRITES,
+        "desks": "".join(f"{x * 4:03}" for x in ART["DESKS"]),
+        "stack": 6,
+        "pages": 18,
+        "page_x": 116,
+        "letters": letters,
+        "blank": " " * letters,
+        "tick_ms": TICK,
+        "groups": len(PLACES),
+        "places": "".join(f"{o:02}{n:02}{x:03}{y:03}{inks.index(k)}" for o, n, x, y, k in PLACES),
+        "glyphs": "".join(glyphs),
+        "widths": "".join(f"{w:02}" for w, _ in glyphs.values()),
+        "starts": "".join(starts),
+        "space": ART["SPACE"],
+        "inks": "".join(f"{spots[k][1]:04}" for k in inks),
+        "desk_tiles": tiles("b", 29),
+        "desk_size": size(*ART["TILE"][2:]),
+        "wave_tiles": tiles("m", 21),
+        "wave_size": size(*ART["STAND"][2:]),
+        "led_tiles": tiles("d", ART["PHASES"]),
+        "led_size": size(*ART["LEDS"][2:]),
+    }
+
+
 def script(text):
     values = {
+        **zmiana(),
         "slots": doba.SLOTS,
         "hours": 7,
         "first": NOW - 2 - doba.STEP,
@@ -248,6 +491,52 @@ def label(name, rect, size, align="left", text="", color="#a0a4ac", font=FONT):
             ["text", text],
         ],
     )
+
+
+def picture(name, rect, tile=None):
+    """Kafelek. rect w dużych pikselach, tile to jego miejsce w arkuszu."""
+    out = view(name, [v * 4 for v in rect])
+    if tile:
+        x, y = tile
+        out["props"].append(["style:normal:bg_image",
+                             f"{SPRITES}#xywh({x},{y},{rect[2] * 4},{rect[3] * 4})"])
+    return out
+
+
+def scene():
+    _, spots = ART["sheet"]()
+    whole = [0, 0, 960, 400]
+    out = view("zmi", whole, "#1d4048", visible="false")
+    dx, dy, dw, dh = ART["TILE"]
+    bubble = view("zc", whole, visible="false")
+    bubble["children"] = [
+        view("", [208, 48, 280, 128], ART["CREAM"]),
+        view("", [204, 52, 288, 120], ART["CREAM"]),
+        view("", [216, 176, 16, 8], ART["CREAM"]),
+        view("", [216, 184, 8, 8], ART["CREAM"]),
+    ]
+    zzz = []
+    for i in range(3):
+        z = view(f"z{i}", [0, 0, 16, 16], visible="false")
+        z["children"] = [view("", r, "#ffffff") for r in (
+            [0, 0, 16, 4], [8, 4, 4, 4], [4, 8, 4, 4], [0, 12, 16, 4])]
+        zzz.append(z)
+    out["children"] = [
+        picture("zt", [0, 0, 240, 100], spots["pokoj"]),
+        picture("zo", ART["WINDOW"], spots["dzien"]),
+        picture("zd", ART["LEDS"]),
+        view("zb", [844, 164, 16, 16], ART["GREEN"]),
+        *(picture(f"b{i}", [x + dx, dy, dw, dh]) for i, x in enumerate(ART["DESKS"])),
+        view("zp", whole),
+        *(view(f"s{i}", [x * 4 + 116, 240, 4, 8], "#5c7f86", visible="false")
+          for i, x in enumerate(ART["DESKS"])),
+        *zzz,
+        bubble,
+        picture("zs", ART["STAND"]),
+        view("zl", whole),
+        view("zm", whole, "rgba(4,12,16,0.64)", visible="false"),
+    ]
+    return out
 
 
 def node(kind, name, rect, styles, props=None):
@@ -299,7 +588,7 @@ def build(stock, codec):
         label("lewy", [48, 306, 864, 64], 58, font=BOLD),
         label("prawy", [612, 306, 300, 64], 58, "right", font=BOLD),
     ]
-    screen["children"].append(lamp)
+    screen["children"] += [lamp, scene()]
     out = codec["encode"](tree)
     if codec["decode"](out) != tree:
         raise ValueError("Układ zmienił się po zapisie.")

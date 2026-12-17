@@ -15,7 +15,12 @@ import ekran as app
 
 class Panel:
     def __init__(self):
-        self.files = {app.FIRST: 0x7EDA04AC, app.CLOCK: 0xEA24FCC7, app.GIF: 0x031829E3}
+        self.files = {
+            app.FIRST: 0x7EDA04AC,
+            app.CLOCK: 0xEA24FCC7,
+            app.GIF: 0x031829E3,
+            app.SPRITES: zlib.crc32(app.asset(app.ZMIANA)),
+        }
         self.modes = []
         self.version = 3
         self.restarts = 0
@@ -53,6 +58,7 @@ class WritablePanel(Panel):
         super().__init__()
         self.files[app.CLOCK] = clock
         self.data, self.expect, self.cut = b"", 0, cut
+        self.key, self.written = None, []
 
     def transfer(self, tx):
         if self.expect:
@@ -65,12 +71,15 @@ class WritablePanel(Panel):
             if self.cut:
                 self.cut -= 1
             self.data += tx
-            self.files[app.CLOCK] = zlib.crc32(self.data)
+            self.files[self.key] = zlib.crc32(self.data)
             return struct.pack("<III", zlib.crc32(tx), 4, 0) + bytes(17)
         if tx[4] == 8:
-            if not tx[15:].startswith((app.PREFIX + app.CLOCK).encode() + b"\0"):
+            path = tx[15:].split(b"\0", 1)[0].decode()
+            self.key = path[len(app.PREFIX):]
+            if path != app.PREFIX + self.key or self.key not in (app.CLOCK, app.SPRITES):
                 raise AssertionError("Unexpected file")
-            self.data, self.files[app.CLOCK] = b"", 0
+            self.written.append(self.key)
+            self.data, self.files[self.key] = b"", 0
         elif tx[4] == 9:
             self.expect = struct.unpack_from("<I", tx, 5)[0]
         else:
@@ -119,7 +128,7 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(self.port.modes, [0, 0, 0])
 
     def test_mismatch_refuses_writes(self):
-        for key in self.port.files:
+        for key in (app.FIRST, app.CLOCK, app.GIF):
             with self.subTest(key=key), patch.dict(self.port.files, {key: 123}):
                 with self.assertRaises(app.a.PanelError):
                     app.run(self.port, "wgraj")
@@ -136,7 +145,7 @@ class OfflineTests(unittest.TestCase):
 
     def test_views_install_and_restore(self):
         views = zlib.crc32(app.asset(app.WIDOKI))
-        for before in (0x758BBBB4, 0xEA24FCC7, app.OLD_DOBA, *app.partial(app.WIDOKI)):
+        for before in (0x758BBBB4, 0xEA24FCC7, *app.OLD_VIEWS, *app.partial(app.WIDOKI)):
             with self.subTest(before=before):
                 port = WritablePanel(before)
                 app.run(port, "widoki")
@@ -148,6 +157,32 @@ class OfflineTests(unittest.TestCase):
         port = WritablePanel(views)
         app.run(port, "widoki")
         self.assertEqual(port.data, b"")
+
+    def test_sprites_go_before_layout(self):
+        sprites = zlib.crc32(app.asset(app.ZMIANA))
+        for before in (0, *app.partial(app.ZMIANA)):
+            with self.subTest(before=before):
+                port = WritablePanel(app.OLD_VIEWS[-1])
+                port.files[app.SPRITES] = before
+                app.run(port, "widoki")
+                self.assertEqual(port.written, [app.SPRITES, app.CLOCK])
+                self.assertEqual(port.files[app.SPRITES], sprites)
+                self.assertEqual(port.restarts, 2)
+        # Przerwany obrazek nie rusza układu, a kolejna próba go dokańcza.
+        port = WritablePanel(app.OLD_VIEWS[-1], 3)
+        port.files[app.SPRITES] = 0
+        with self.assertRaises(app.a.PanelError):
+            app.run(port, "widoki")
+        self.assertEqual(port.files[app.CLOCK], app.OLD_VIEWS[-1])
+        self.assertEqual(port.restarts, 1)
+        app.run(port, "widoki")
+        self.assertEqual(port.files[app.SPRITES], sprites)
+        self.assertEqual(port.files[app.CLOCK], zlib.crc32(app.asset(app.WIDOKI)))
+        port = WritablePanel(app.OLD_VIEWS[-1])
+        port.files[app.SPRITES] = 123
+        with self.assertRaises(app.a.PanelError):
+            app.run(port, "widoki")
+        self.assertEqual(port.written, [])
 
     def test_views_interrupted_restores_stock(self):
         for cut in (0, 1, 2):

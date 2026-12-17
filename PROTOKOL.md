@@ -97,6 +97,7 @@ Na tym egzemplarzu UI 2 nie odpowiedział na kontrolę pojedynczego zasobu. UI 3
 * Strona aktualizacji pamięta numer tylko jednego licznika. Na panelu, który był już używany, potrafi otworzyć się kilka razy podczas jednego zapisu. Pozostałe liczniki otwierają potem statystyki co sekundę, aż do restartu interfejsu. Błąd wystąpił na fizycznym panelu 17 grudnia 2026 i odtwarza się w symulacji. Restart interfejsu go usunął, co potwierdził właściciel. Dlatego `ekran.py` po każdym zapisie wysyła polecenie 13.
 * Polecenie 13 bez parametrów wykonuje `S99runOnUi stop` i `start`. Restartuje sam program graficzny i niczego nie zapisuje. Odpowiedź przychodzi dopiero po wykonaniu skryptów.
 * Zestaw funkcji bibliotek odpowiada AWTK z około 1 listopada 2022. Układy mogą zawierać skrypty fscript w `on:window_open` i `on:timer`. Nie ma jeszcze `widget_get_child`. Zmienna `var` w gałęzi, która się nie wykonała, kończy się naruszeniem pamięci.
+* Styl `bg_image` przyjmuje wycinek obrazka, na przykład `plik#xywh(0,400,184,184)`. Niepoprawny zapis wycinka przerywa cały program. Wycinek poza obrazkiem jest tylko pomijany.
 * Font tekstowy to SourceHanSansCN. Spośród polskich znaków spodziewamy się w nim tylko ó i ń.
 
-Widoki Doba i Sygnał korzystają z tych pól jako kanału danych. Ramki opisują nagłówki [doba.py](doba.py) i [sygnal.py](sygnal.py), a rysuje je skrypt z [build-widoki.py](AM02-GIF/badania/build-widoki.py).
+Widoki Doba, Sygnał i Zmiana korzystają z tych pól jako kanału danych. Ramki opisują nagłówki [doba.py](doba.py), [sygnal.py](sygnal.py) i [zmiana.py](zmiana.py), a rysuje je skrypt z [build-widoki.py](AM02-GIF/badania/build-widoki.py).
