@@ -71,7 +71,12 @@ def validate(tx, rx):
 
 
 def identify(port):
-    return validate(PROBE, port.transfer(PROBE))
+    reply = port.transfer(PROBE)
+    # Linux na AM02 potrafi zwrócić 29 zer tuż po otwarciu ttyS0.
+    if sys.platform.startswith("linux") and reply == bytes(29):
+        time.sleep(0.6)
+        reply = port.transfer(PROBE)
+    return validate(PROBE, reply)
 
 
 def linux_target(root=Path("/sys")):

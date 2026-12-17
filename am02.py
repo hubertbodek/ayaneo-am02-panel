@@ -26,8 +26,11 @@ def crc(frame):
     return struct.pack("<I", zlib.crc32(frame[4:]))
 
 
-def telemetry(now, m, labels=(), wake=False):
-    """Pozycje od początku całej ramki. Pola bez pomiarów pozostają zerowe."""
+def telemetry(now, m, labels=(), wake=False, fields=None):
+    """Pozycje od początku całej ramki. Pola bez pomiarów pozostają zerowe.
+
+    fields to ramka widoku Doba: (przesunięcie, bajty). Wybiera drugi zegar.
+    """
     b = bytearray(253)
     b[4] = 2
     for start, device in ((33, "cpu"), (49, "gpu")):
@@ -43,6 +46,10 @@ def telemetry(now, m, labels=(), wake=False):
     for offset, line in zip((133, 149, 165), labels):
         raw = re.sub(r"[^ -~]", "?", line)[:15].encode("ascii")
         b[offset:offset+len(raw)] = raw
+    if fields is not None:
+        b[131] = 1
+        for offset, raw in fields:
+            b[offset:offset+len(raw)] = raw
     b[:4] = crc(b)
     if wake:
         # AYASpace 3.0.0.29 wpisuje flagi dopiero PO obliczeniu CRC.
@@ -325,7 +332,7 @@ def t3_activity(database):
     return "T3 IDLE"
 
 
-def t3_status(folder):
+def t3_status(folder, read=t3_activity):
     try:
         runtime = json.loads((folder / "server-runtime.json").read_text())
         port = runtime["port"]
@@ -342,8 +349,8 @@ def t3_status(folder):
     except (ValueError, KeyError, TypeError):
         return "T3 ?"
     try:
-        return t3_activity(folder / "statev2.sqlite")
-    except (OSError, sqlite3.Error):
+        return read(folder / "statev2.sqlite")
+    except (OSError, sqlite3.Error, ValueError):
         return "T3 ?"
 
 
@@ -358,6 +365,23 @@ def t3_fields(status, m, elapsed):
     return ["HOMELAB", status, detail]
 
 
+def doba_module():
+    # Przy -I katalog skryptu nie trafia do sys.path.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import doba
+    return doba
+
+
+def doba_frames(doba, folder, now):
+    """Napis do dziennika i ramki widoku Doba."""
+    state = t3_status(folder, doba.read)
+    if isinstance(state, str):
+        text = "T3 nie odpowiada" if state == "T3 OFF" else "Brak danych z T3"
+        return state, doba.notice(text, now)
+    return (f"T3 w toku {len(state.live)}, czeka {len(state.waiting)}, "
+            f"gotowe {len(state.ready)}"), doba.frames(state, now)
+
+
 def run(args):
     if not WINDOWS and not sys.platform.startswith("linux"):
         raise PanelError("Obsługiwane systemy to Windows i Linux.")
@@ -365,6 +389,11 @@ def run(args):
         start = cpu_times()
         time.sleep(0.5)
         m, _ = measure(start)
+        if args.doba:
+            doba = doba_module()
+            status, frames = doba_frames(doba, args.t3, datetime.datetime.now().astimezone())
+            print(status, *frames, sep="\n")
+            return
         labels = t3_fields(t3_status(args.t3), m, 0) if args.t3 else text_fields(args.status, m)
         tx = telemetry(datetime.datetime.now(), m, labels)
         print("Tekst zegara | " + " | ".join(line[:15] for line in labels[1:]))
@@ -388,6 +417,8 @@ def run(args):
         wake_pending = args.wake
         next_check = 0
         status = None
+        doba = doba_module() if args.doba else None
+        feed = doba.Feed() if doba else None
         while True:
             time.sleep(0.55 if count == 0 else args.interval)
             m, last = measure(last)
@@ -396,15 +427,20 @@ def run(args):
             if args.t3:
                 tick = time.monotonic()
                 if tick >= next_check:
-                    current = t3_status(args.t3)
+                    if doba:
+                        current, frames = doba_frames(doba, args.t3, now.astimezone())
+                        feed.update(frames)
+                    else:
+                        current = t3_status(args.t3)
                     if status != current:
                         print(current, flush=True)
                     status = current
                     next_check = tick + 3
-                labels = t3_fields(status, m, tick - start)
+                labels = () if doba else t3_fields(status, m, tick - start)
             else:
                 labels = text_fields(args.status, m)
-            tx = telemetry(now, m, labels, wake=wake)
+            tx = telemetry(now, m, labels, wake=wake,
+                           fields=doba.fields(feed.next()) if doba else None)
             try:
                 reply = validate(tx, port.transfer(tx))
             except PanelError as e:
@@ -460,11 +496,15 @@ def main():
     display.add_argument("--status", type=Path, help="plik z maksymalnie trzema liniami tekstu ASCII")
     display.add_argument("--t3", type=Path, metavar="USERDATA",
                          help="stan T3 Code, CPU, RAM i czas pracy (katalog ~/.t3/userdata)")
+    parser.add_argument("--doba", action="store_true",
+                        help="z --t3: wykres pracy agentów na wgranym układzie Doba")
     parser.add_argument("--events", action="store_true", help="wypisuj zdarzenia panelu")
     parser.add_argument("--quiet", action="store_true", help="tylko zmiany stanu i błędy")
     args = parser.parse_args()
     if args.wake and (args.check or args.probe or args.preview):
         parser.error("--wake można łączyć tylko z trybem --run")
+    if args.doba and not args.t3:
+        parser.error("--doba wymaga --t3")
     if not 0.5 <= args.interval <= 5 or args.seconds < 0 or (args.seconds and not args.run):
         parser.error("Sprawdź zakres --interval lub --seconds i tryb --run.")
     if not (args.check or args.probe or args.run or args.wake):

@@ -10,6 +10,10 @@ Drive the built-in screen on the AYANEO Retro Mini PC AM02 from Python, even on 
 
 Run `python3 -I -B am02.py --preview --t3 "$HOME/.t3/userdata"` to preview without opening the UART. The clock shows local agent activity and cycles through CPU load, RAM and uptime every five seconds. This mode checks the loopback API and reads aggregate counts from T3 Code's SQLite database in read-only mode. Tested with 0.1.16. A schema change can cause `T3 ?`. See the [service setup and labels in Polish](README.pl.md#zegar-z-t3-code). Only run one panel service at a time.
 
+### Doba view
+
+Add `--doba` to draw the last six hours of agent work as a chart. Each bar is one task and its height is the duration. Claude sits above the axis, other agents below. A red block means an agent waits for an answer, a green one means finished threads you have not opened yet. It needs UI 3 and a one-time, persistent install of a second clock layout with `AM02-GIF/ekran.py doba`, which replaces the HOME LAB layout. After that the panel receives ordinary telemetry only. The bundled `am02-t3@.service` uses this view. Remove `--doba` from it if the layout is not installed. Its owner confirmed it on a physical AM02. [Setup in Polish](README.pl.md#widok-doba).
+
 ## HOME LAB animation on UI 3
 
 ![HOME LAB animation for the secondary clock](AM02-GIF/AM02-home-lab.gif)
@@ -26,7 +30,7 @@ python3 -I -B AM02-GIF/ekran.py gif --sekundy 60
 
 Use `zegar` to select the first clock. After sleep, select `gif` again and swipe from stats to the clock. On Windows use `AM02-GIF/Pokaz-GIF.cmd` or `AM02-GIF/Pokaz-zegar.cmd`. The original `am02.py` and its systemd service select the first clock.
 
-**Persistent writes** occur only with `wgraj` (install the bundled GIF and second layout) and `przywroc` (restore the stock UI 3 layout, leaving the GIF unused). These CLI commands run without an additional prompt. Read the [checksums and recovery notes](AM02-GIF/START.md) first. Use stable power. An interruption can damage the second layout. UI 2 did not answer the file checks. No firmware updater is included.
+**Persistent writes** occur only with `wgraj` (install the bundled GIF and second layout), `doba` (install the Doba layout) and `przywroc` (restore the stock UI 3 layout, leaving the GIF unused). These CLI commands run without an additional prompt. Read the [checksums and recovery notes](AM02-GIF/START.md) first. Use stable power. An interruption can damage the second layout. UI 2 did not answer the file checks. No firmware updater is included.
 
 ## Try it without hardware
 
@@ -34,6 +38,7 @@ Use Python 3.9 or later. The program uses only the standard library. The tests a
 
 ```sh
 python3 -B test_am02.py
+python3 -B test_doba.py
 python3 am02.py --preview --status status-live.txt
 ```
 
@@ -77,4 +82,4 @@ Both platforms report CPU usage and RAM. Linux also checks sysfs for CPU frequen
 
 The link runs at 115200 baud, 8N1. A request has a four-byte little-endian CRC-32 followed by 249 bytes of payload. Command 1 identifies the controller and command 2 updates the screen. To wake the display, the vendor client sets bytes 13 and 14 to one after calculating the request CRC. The reply contains the checksum of the payload as received, including those flags. The last byte of a telemetry reply reports the display state.
 
-[Test vectors](frames.json) use normalized timestamps and readings. This independent project contains no AYANEO executables, firmware images or drivers. The UI 3 folder includes one original and one modified AWTK clock layout. The panel decodes the GIF locally.
+[Test vectors](frames.json) use normalized timestamps and readings. This independent project contains no AYANEO executables, firmware images or drivers. The UI 3 folder includes one original and two modified AWTK clock layouts. The panel decodes the GIF locally.

@@ -18,10 +18,15 @@ class Panel:
         self.files = {app.FIRST: 0x7EDA04AC, app.CLOCK: 0xEA24FCC7, app.GIF: 0x031829E3}
         self.modes = []
         self.version = 3
+        self.restarts = 0
+        self.silent = 0
 
     def transfer(self, tx):
         if len(tx) != 253 or app.a.crc(tx) != tx[:4]:
             raise AssertionError("Invalid request or CRC")
+        if self.silent:
+            self.silent -= 1
+            raise app.a.PanelError("Brak odpowiedzi UART.")
         op = tx[4]
         rx = bytearray(29)
         rx[:5] = tx[:5]
@@ -32,9 +37,45 @@ class Panel:
         elif op == 2:
             self.modes.append(tx[131])
             rx[16], rx[28] = self.version, 1
+        elif op == 13:
+            self.restarts += 1
+            self.silent = 2
+            raise app.a.PanelError("Brak odpowiedzi UART.")
         elif tx != app.a.PROBE:
             raise AssertionError(f"Unexpected write or command {op}")
         return bytes(rx)
+
+
+class WritablePanel(Panel):
+    """Przyjmuje op 8 i 9. cut przerywa transmisję po tylu blokach."""
+
+    def __init__(self, clock, cut=None):
+        super().__init__()
+        self.files[app.CLOCK] = clock
+        self.data, self.expect, self.cut = b"", 0, cut
+
+    def transfer(self, tx):
+        if self.expect:
+            size, self.expect = self.expect, 0
+            if len(tx) != size:
+                raise AssertionError("Invalid block")
+            if self.cut == 0:
+                self.cut = None
+                raise app.a.PanelError("Przerwane")
+            if self.cut:
+                self.cut -= 1
+            self.data += tx
+            self.files[app.CLOCK] = zlib.crc32(self.data)
+            return struct.pack("<III", zlib.crc32(tx), 4, 0) + bytes(17)
+        if tx[4] == 8:
+            if not tx[15:].startswith((app.PREFIX + app.CLOCK).encode() + b"\0"):
+                raise AssertionError("Unexpected file")
+            self.data, self.files[app.CLOCK] = b"", 0
+        elif tx[4] == 9:
+            self.expect = struct.unpack_from("<I", tx, 5)[0]
+        else:
+            return super().transfer(tx)
+        return tx[:4] + struct.pack("<I", tx[4]) + tx[5:9] + bytes(17)
 
 
 class OfflineTests(unittest.TestCase):
@@ -64,6 +105,14 @@ class OfflineTests(unittest.TestCase):
         app.run(self.port, "gif")
         app.run(self.port, "zegar")
         self.assertEqual(self.port.modes, [1, 1, 1, 0, 0, 0])
+        self.assertEqual(self.port.restarts, 0)
+
+    def test_restart_waits_for_panel(self):
+        files = dict(self.port.files)
+        app.run(self.port, "restart")
+        self.assertEqual((self.port.restarts, self.port.silent), (1, 0))
+        self.assertEqual((self.port.files, self.port.modes), (files, []))
+        self.assertEqual(app.frame(13)[4:], bytes([13]) + bytes(248))
 
     def test_no_reinstall(self):
         app.run(self.port, "wgraj")
@@ -84,6 +133,34 @@ class OfflineTests(unittest.TestCase):
         self.port.files[app.GIF] = 0
         with self.assertRaises(app.a.PanelError):
             app.run(self.port, "wgraj")
+
+    def test_doba_install_and_restore(self):
+        doba = zlib.crc32(app.asset(app.DOBA))
+        for before in (0x758BBBB4, 0xEA24FCC7, *app.partial(app.DOBA)):
+            with self.subTest(before=before):
+                port = WritablePanel(before)
+                app.run(port, "doba")
+                self.assertEqual(port.files[app.CLOCK], doba)
+                self.assertEqual(port.restarts, 1)
+                app.run(port, "przywroc")
+                self.assertEqual(port.files[app.CLOCK], 0x758BBBB4)
+                self.assertEqual(port.restarts, 2)
+        port = WritablePanel(doba)
+        app.run(port, "doba")
+        self.assertEqual(port.data, b"")
+
+    def test_doba_interrupted_restores_stock(self):
+        for cut in (0, 1):
+            with self.subTest(cut=cut):
+                port = WritablePanel(0xEA24FCC7, cut)
+                with self.assertRaises(app.a.PanelError):
+                    app.run(port, "doba")
+                self.assertEqual(port.files[app.CLOCK], 0x758BBBB4)
+                self.assertEqual(port.restarts, 1)
+
+    def test_doba_refuses_unknown_clock(self):
+        with self.assertRaises(app.a.PanelError):
+            app.run(WritablePanel(123), "doba")
 
     def test_unrelated_assets_blocked(self):
         for op, key in [(8, app.FIRST), (8, "other"), (10, "other")]:
