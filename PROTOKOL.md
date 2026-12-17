@@ -58,7 +58,7 @@ Na natywnym Linuksie (Omarchy, `/dev/ttyS0`) po otwarciu portu pierwsza odpowied
 | 123 | u16 | Rok lokalny |
 | 125–130 | u8 × 6 | Miesiąc, dzień, dzień tygodnia (0 niedziela), godzina, minuta, sekunda |
 | 131, 132 | u8 × 2 | Styl zegara (0 pierwszy, 1 drugi) i tryb 24-godzinny |
-| 133, 149, 165 | ciągi bajtów | Pola pogody, do 15 znaków ASCII i zero. Bajty 149 oraz 165 rozpoczynają napisy potwierdzone w prawym górnym rogu zegara |
+| 133, 149, 165, 197, 209, 221 | ciągi bajtów | Pola pogody zakończone zerem. Pod 133 i 149 do 15 znaków, pod 165 do 31, pod 197, 209 i 221 do 11. Bajty 149 oraz 165 rozpoczynają napisy potwierdzone w prawym górnym rogu zegara |
 
 Pozostałe pola prototyp zeruje. Pole TDP to liczba do narysowania. Zmiana liczby w pakiecie nie jest poleceniem ustawienia limitu mocy procesora.
 
@@ -89,3 +89,15 @@ Użytkownik potwierdził zmianę napisu w rogu zegara z „AYANEO AM02” na „
 Pierwszy zegar pozostaje fabryczny. W drugim układzie ciemnego motywu ostatnim elementem widoku jest kontrolka AWTK typu `gif` o wymiarach 960 × 400 px. Panel odtwarza lokalny plik `am02lab.gif`. Do ponownego wyboru widoku wystarczy zwykła telemetria z bajtem 131 ustawionym na 1 przed obliczeniem CRC.
 
 Na tym egzemplarzu UI 2 nie odpowiedział na kontrolę pojedynczego zasobu. UI 3 potwierdził odczyt CRC i zapis. Klient ogranicza zapis do animacji HOME LAB oraz drugiego układu zegara. Sprawdza SHA-256 lokalnych plików, CRC32 zasobów panelu, wersję UI i stan podświetlenia. Weryfikacja obejmuje sumy poszczególnych bloków oraz końcową sumę zamkniętego pliku. Zapis układu zaczyna się dopiero po potwierdzeniu całego obrazu. Przywracanie dotyczy układu UI 3. Pakiet nie wgrywa firmware.
+
+## Co wynika z analizy statycznej UI 3
+
+* Drugi zegar co sekundę składa etykietę `labText` ze wzoru `%s    %s    %s%s    %s` i pól 149, 165, 209, 221 i 197, w tej kolejności. Bufor ma 128 bajtów, więc jedna ramka niesie do 79 znaków własnych danych.
+* Każdy blok zapisu pliku (typ 9) ustawia `flash_mode`. Zegar po najwyżej sekundzie przechodzi wtedy na stronę aktualizacji, a potem statystyk. Kasuje to dopiero telemetria. Okresowe wysyłanie obrazów wyrzucałoby więc użytkownika z zegara.
+* Strona aktualizacji pamięta numer tylko jednego licznika. Na panelu, który był już używany, potrafi otworzyć się kilka razy podczas jednego zapisu. Pozostałe liczniki otwierają potem statystyki co sekundę, aż do restartu interfejsu. Błąd wystąpił na fizycznym panelu 17 grudnia 2026 i odtwarza się w symulacji. Restart interfejsu go usunął, co potwierdził właściciel. Dlatego `ekran.py` po każdym zapisie wysyła polecenie 13.
+* Polecenie 13 bez parametrów wykonuje `S99runOnUi stop` i `start`. Restartuje sam program graficzny i niczego nie zapisuje. Odpowiedź przychodzi dopiero po wykonaniu skryptów.
+* Zestaw funkcji bibliotek odpowiada AWTK z około 1 listopada 2022. Układy mogą zawierać skrypty fscript w `on:window_open` i `on:timer`. Nie ma jeszcze `widget_get_child`. Zmienna `var` w gałęzi, która się nie wykonała, kończy się naruszeniem pamięci.
+* Styl `bg_image` przyjmuje wycinek obrazka, na przykład `plik#xywh(0,400,184,184)`. Niepoprawny zapis wycinka przerywa cały program. Wycinek poza obrazkiem jest tylko pomijany.
+* Font tekstowy to SourceHanSansCN. Spośród polskich znaków spodziewamy się w nim tylko ó i ń.
+
+Widoki Doba, Sygnał i Zmiana korzystają z tych pól jako kanału danych. Ramki opisują nagłówki [doba.py](doba.py), [sygnal.py](sygnal.py) i [zmiana.py](zmiana.py), a rysuje je skrypt z [build-widoki.py](AM02-GIF/badania/build-widoki.py).

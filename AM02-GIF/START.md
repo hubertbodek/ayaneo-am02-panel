@@ -12,7 +12,7 @@ sudo python3 -I -B ekran.py stan
 sudo python3 -I -B ekran.py gif --sekundy 60
 ```
 
-Wynik `stan` po instalacji HOME LAB powinien zawierać kolejno `7eda04ac`, `ea24fcc7` i `031829e3`. Sprawdź na obudowie animację i stronę statystyk, po czym wróć do zegara. Po minucie kończy się przesyłanie pomiarów. Polecenie `gif` można powtarzać bez ponownego wgrywania grafiki. Duża data oznacza pierwszy układ zegara. W razie błędu dostępu albo niezgodnych sum zachowaj komunikat i nie uruchamiaj polecenia `wgraj` na próbę.
+Wynik `stan` po instalacji HOME LAB powinien zawierać kolejno `7eda04ac`, `ea24fcc7` i `031829e3`. Czwarta suma dotyczy obrazka widoków i bez niego wynosi `00000000`. Sprawdź na obudowie animację i stronę statystyk, po czym wróć do zegara. Po minucie kończy się przesyłanie pomiarów. Polecenie `gif` można powtarzać bez ponownego wgrywania grafiki. Duża data oznacza pierwszy układ zegara. W razie błędu dostępu albo niezgodnych sum zachowaj komunikat i nie uruchamiaj polecenia `wgraj` na próbę.
 
 Nie uruchamiaj jednocześnie starszego klienta `am02.py` lub `am02-omarchy.py`. Oba wybierają pierwszy zegar. Klient `ekran.py` obsługuje CPU, RAM i dostępne czujniki AMD. FPS i TDP pozostają zerowe. Nie ustawia mocy, obrotów wentylatora ani głośności komputera.
 
@@ -58,6 +58,14 @@ Ostatnie dwie komendy służą do wyboru widoku. Uruchom tę, której potrzebuje
 
 Przetestowano polecenia z jądrem z ISO Omarchy 4.6.1, w QEMU z minimalnym systemem w pamięci RAM i Pythonem 3.12.16 z Alpine. Symulowany odbiornik UI 3 korzystał z funkcji ARM producenta. Test obejmował komendy `test`, `stan`, `wgraj`, `gif`, `zegar`, `przywroc` i ponowne `stan`. W teście ponowiono celowo uszkodzony blok. Pozostaje sprawdzić bezpośredni dostęp do fizycznego portu po starcie komputera z pendrive'a.
 
+## Układ widoków
+
+`python3 -I -B ekran.py widoki` trwale wgrywa na miejsce drugiego zegara układ z widokami Doba, Sygnał i Zmiana. Przed nim wysyła obrazek `zmiana.png`, jeśli panel go jeszcze nie ma. Przyjmuje układ fabryczny, HOME LAB, oba wcześniejsze układy widoków albo własny zapis przerwany na granicy bloku. Układ zajmuje cztery bloki, a obrazek dziesięć. Po przerwanej transmisji program sam odtwarza układ fabryczny, o ile panel nadal odpowiada. `przywroc` w każdej chwili wraca do fabrycznego układu, a nieużywany obrazek zostaje na panelu. Po zapisie program restartuje interfejs panelu, który wraca na stronie statystyk. Przesuń wtedy palcem do zegara. Dane podaje `am02.py --t3 … --widok PLIK`. Przełączanie widoków nie wymaga kolejnego zapisu.
+
+Jeśli statystyki same wysuwają się co sekundę, zatrzymaj usługę i uruchom `ekran.py restart`. Polecenie restartuje tylko interfejs panelu i niczego nie zapisuje. Opis błędu jest w [PROTOKOL.md](../PROTOKOL.md).
+
+Plik powstaje z `clock-stock.bin` poleceniem `python3 badania/build-widoki.py`, a `zmiana.png` poleceniem `python3 badania/build-zmiana.py`. Litery w obrazku pochodzą z fontu Jersey 10 na [licencji OFL](badania/OFL-Jersey.txt). Układ sprawdzono w czytniku ARM producenta i w silniku AWTK z listopada 2022 na PC. Właściciel potwierdził wygląd wszystkich trzech widoków na fizycznym panelu 17 grudnia 2026.
+
 ## Jak odczytać wynik sprawdzenia
 
 | Zasób w ciemnym motywie | Oczekiwane CRC32 |
@@ -65,9 +73,12 @@ Przetestowano polecenia z jądrem z ISO Omarchy 4.6.1, w QEMU z minimalnym syste
 | Pierwszy zegar | `7eda04ac` |
 | Drugi zegar, fabryczny UI 3 | `758bbbb4` |
 | Drugi zegar z obsługą GIF-a | `ea24fcc7` |
+| Drugi zegar, trzy widoki | `5ec58a36` |
+| `images/xx/am02zmiana.png` | `66584d78` |
+| Drugi zegar, wcześniejszy układ z samą Dobą | `54b4ebf0` |
 | AM02-home-lab.gif, na panelu am02lab.gif | `031829e3` |
 
-Pliki `clock-stock.bin` i `clock-gif.bin` są danymi układu AWTK. Oryginał pochodzi z pakietu AYANEO UI 3. Układ z animacją zachowuje wszystkie etykiety oryginału, a na wierzchu umieszcza kontrolkę GIF. Narzędzia w tym katalogu nie aktualizują oprogramowania panelu. Nie dysponujemy kopią fabrycznego UI 2.
+Pliki `clock-stock.bin`, `clock-gif.bin` i `clock-widoki.bin` są danymi układu AWTK. Oryginał pochodzi z pakietu AYANEO UI 3. Układ z animacją zachowuje wszystkie etykiety oryginału, a na wierzchu umieszcza kontrolkę GIF. Narzędzia w tym katalogu nie aktualizują oprogramowania panelu. Nie dysponujemy kopią fabrycznego UI 2.
 
 ## Odtworzenie testów offline
 
