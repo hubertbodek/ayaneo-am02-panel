@@ -133,8 +133,10 @@ class Zmiana(unittest.TestCase):
                 self.assertLessEqual(width(texts[3]), 184)
                 self.assertLessEqual(width(texts[2]), 224)
                 self.assertTrue(texts[3].endswith(("m", "h")) or ":" in texts[3])
-        for count in (1, 2, 5, 22, 250):
-            self.assertLessEqual(width(scene(runs=[run(start=0)] * count)[1][-1]), 560)
+        for count in (*range(1, 130), 999):
+            text = scene(runs=[run(start=0)] * count)[1][-1]
+            self.assertLessEqual(width(text), 560)
+            self.assertRegex(text, rf"^dzisiaj ({count} zada(nie|nia|}})|zada}} {count})$")
         for name in ("Claude czeka", "Codex czeka", "agy czeka", "gotowe"):
             self.assertLessEqual(width(name), 272)
         # Duże litery to tylko cyfry i czas.
