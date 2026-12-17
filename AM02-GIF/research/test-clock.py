@@ -188,7 +188,7 @@ if __name__ == "__main__":
     import sys
 
     if not __debug__ or len(sys.argv) != 2:
-        raise SystemExit("python test-zegara.py <folder containing release/>")
+        raise SystemExit("python test-clock.py <folder containing release/>")
     here = Path(__file__).resolve().parent
     root = Path(sys.argv[1]) / "release"
     codec = runpy.run_path(str(here / "am02-inspect.py"))

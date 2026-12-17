@@ -1,13 +1,13 @@
-"""Rysuje AM02-GIF/zmiana.png, arkusz kafelków widoku Zmiana. Nie otwiera portu.
+"""Draws AM02-GIF/shift.png, the tile sheet of the Shift view. Opens no port.
 
-Scena ma 240 x 100 dużych pikseli po 4 px ekranu. Każdy kafelek jest gotowym,
-nieprzezroczystym wycinkiem sceny, więc panel tylko kopiuje prostokąty. Litery
-mają własną siatkę 3 lub 6 px. Współrzędne z arkusza trafiają do układu przez
-build-widoki.py.
+The scene is 240 x 100 large pixels of 4 screen px each. Every tile is a finished,
+opaque cut-out of the scene, so the panel only copies rectangles. Letters have
+their own grid of 3 or 6 px. build-views.py carries the sheet coordinates over to
+the layout.
 
-Kształty liter pochodzą z fontu Jersey 10. Copyright 2023 The Soft Type Project
+Letter shapes come from the Jersey 10 font. Copyright 2023 The Soft Type Project
 Authors (https://github.com/scfried/soft-type-jersey), SIL Open Font License 1.1,
-pełny tekst w OFL-Jersey.txt.
+full text in OFL-Jersey.txt.
 """
 
 import struct
@@ -18,11 +18,11 @@ from pathlib import Path
 PIXEL = 4
 WIDTH = 960
 DESKS = (66, 112, 158)
-TILE = (-5, 22, 46, 46)     # wycinek biurka względem jego lewej krawędzi
-STAND = (33, 63, 23, 34)    # postać, która podeszła do okna i macha
+TILE = (-5, 22, 46, 46)     # desk cut-out relative to its left edge
+STAND = (33, 63, 23, 34)    # the character that walked up to the window and waves
 WINDOW = (6, 10, 44, 38)
 LEDS = (211, 53, 2, 23)
-PHASES = 9                  # tyle klatek ma miganie diod
+PHASES = 9                  # frames in the LED blink cycle
 
 CREAM, INK, RUST, GOLD = "#f4e9cf", "#2a1a10", "#b43a12", "#ffd98a"
 WALL, LIT, FLOOR, DARK = "#1d4048", "#285660", "#122a31", "#0c171b"
@@ -48,7 +48,7 @@ COATS = {
 CAST = tuple(HEADS)
 MOON = "..###... ....##.. .....##. .....##. .....##. #...###. ######.. ..###...".split()
 
-# Szerokość i 14 wierszy bitów. "}" to ń, jak w pozostałych widokach.
+# Width and 14 rows of bits.
 GLYPHS = {
     "0": (7, "0 0 3c 7e 66 66 66 66 66 66 7e 3c 0 0"),
     "1": (4, "0 0 e e 6 6 6 6 6 6 6 6 0 0"),
@@ -67,34 +67,30 @@ GLYPHS = {
     "x": (8, "0 0 0 0 c6 ee 7c 38 7c ee c6 c6 0 0"),
     "C": (8, "0 0 7c fe e6 c0 c0 c0 c0 e6 fe 7c 0 0"),
     "a": (8, "0 0 0 0 7c fe 6 7e fe c6 fe 76 0 0"),
-    "c": (8, "0 0 0 0 7c fe c6 c0 c0 c6 fe 7c 0 0"),
     "d": (8, "0 0 6 6 7e fe c6 c6 c6 c6 fe 76 0 0"),
     "e": (8, "0 0 0 0 7c fe c6 fe fe c0 fe 7c 0 0"),
     "g": (8, "0 0 0 0 7e fe c6 c6 c6 fe 76 6 fe 7c"),
     "i": (3, "0 0 6 6 0 6 6 6 6 6 6 6 0 0"),
-    "j": (4, "0 0 6 6 0 6 6 6 6 6 6 6 e c"),
     "k": (7, "0 0 60 60 66 66 6c 78 6c 66 66 66 0 0"),
     "l": (3, "0 0 6 6 6 6 6 6 6 6 6 6 0 0"),
-    "n": (8, "0 0 0 0 dc fe c6 c6 c6 c6 c6 c6 0 0"),
     "o": (8, "0 0 0 0 7c fe c6 c6 c6 c6 fe 7c 0 0"),
+    "r": (7, "0 0 0 0 6c 7e 74 60 60 60 60 60 0 0"),
     "s": (7, "0 0 0 0 3c 7e 60 7c 3e 6 7e 3c 0 0"),
     "t": (6, "0 0 8 18 18 3e 3e 18 18 18 1e e 0 0"),
     "u": (8, "0 0 0 0 c6 c6 c6 c6 c6 c6 fe 76 0 0"),
     "w": (11, "0 0 0 0 666 666 666 666 666 76e 3fc 198 0 0"),
     "y": (7, "0 0 0 0 66 66 66 66 76 3e 1c 38 70 60"),
-    "z": (8, "0 0 0 0 fe fe e 1c 38 70 fe fe 0 0"),
-    "}": (8, "8 18 30 0 dc fe c6 c6 c6 c6 c6 c6 0 0"),
 }
 SPACE = 4
-LARGE = "0123456789:hm"     # tylko te znaki są też w dużym rozmiarze
-# Nazwa kroju: piksel litery, kolor, tło.
+LARGE = "0123456789:hm"     # only these characters also exist in the large size
+# Ink name: letter pixel, color, background.
 INKS = {
-    "podloga": (3, CREAM, FLOOR),
-    "zloty": (3, GOLD, FLOOR),
-    "sciana": (3, CREAM, WALL),
-    "dymek": (3, INK, CREAM),
-    "duzy": (6, CREAM, WALL),
-    "czeka": (6, RUST, CREAM),
+    "floor": (3, CREAM, FLOOR),
+    "gold": (3, GOLD, FLOOR),
+    "wall": (3, CREAM, WALL),
+    "bubble": (3, INK, CREAM),
+    "large": (6, CREAM, WALL),
+    "waiting": (6, RUST, CREAM),
 }
 
 
@@ -125,7 +121,7 @@ def critter(c, kind, x, y, body=0, shut=False):
 
 
 def room():
-    """Pusta ściana, podłoga, okno nocą, szafa i trzy zgaszone biurka."""
+    """Empty wall, floor, window at night, server rack and three unlit desks."""
     c = Canvas(240, 100)
     c.rect(WALL, 0, 0, 240, 84)
     c.rect(FLOOR, 0, 84, 240, 16)
@@ -162,7 +158,7 @@ def window(c, day):
 
 
 def desk(c, x, kind=None, lit=False, quiet=False, asleep=False, bob=0, shut=False):
-    """Biurko z lampą. Bez kind nikt przy nim nie siedzi."""
+    """A desk with a lamp. Without kind nobody sits at it."""
     if lit:
         for y in range(30, 68):
             half = 5 + (y - 30 >> 1)
@@ -188,7 +184,7 @@ def desk(c, x, kind=None, lit=False, quiet=False, asleep=False, bob=0, shut=Fals
             c.rect(COATS[kind]["b"], x + 25, 65 - bob, 4, 3)
 
 
-# Kolejność kafelków jednej postaci. Skrypt układu liczy numer kafelka z niej.
+# Tile order of one character. The layout script derives tile numbers from it.
 POSES = (
     {"lit": True}, {"lit": True, "bob": 1},
     {"lit": True, "shut": True}, {"lit": True, "bob": 1, "shut": True},
@@ -196,13 +192,13 @@ POSES = (
     {"quiet": True}, {"quiet": True, "shut": True},
     {"asleep": True},
 )
-EMPTY = ({}, {"lit": True})         # puste biurko, zgaszone i zapalone
-# Podskok, ręka w górze, zamknięte oczy.
+EMPTY = ({}, {"lit": True})         # empty desk, unlit and lit
+# Hop, hand up, eyes shut.
 WAVES = ((2, 1, 0), (1, 1, 0), (1, 0, 0), (0, 0, 0), (0, 1, 0), (0, 0, 1), (0, 1, 1))
 
 
 def desks():
-    """Wycinki biurek: POSES dla każdej postaci, na końcu dwa puste."""
+    """Desk cut-outs: POSES for each character, then the two empty ones."""
     for kind, pose in [(k, p) for k in CAST for p in POSES] + [(None, p) for p in EMPTY]:
         c = room()
         c.rect(WALL, 60, 0, 144, 84)
@@ -238,7 +234,7 @@ def big(rows, times=PIXEL):
 
 
 def line(name):
-    """Pasek liter jednego kroju. Duże litery nie mają znaków pod linią."""
+    """Letter strip in one ink. Large letters have no descenders."""
     pixel, ink, paper = INKS[name]
     rows = [[] for _ in range(14)]
     for char, (width, bits) in GLYPHS.items():
@@ -250,10 +246,10 @@ def line(name):
 
 
 def sheet():
-    """Piksele arkusza i położenie każdego kafelka."""
+    """Sheet pixels and the position of each tile."""
     day = room()
     window(day, True)
-    tiles = [("pokoj", big(room().rows)), ("dzien", big(day.cut(*WINDOW)))]
+    tiles = [("room", big(room().rows)), ("day", big(day.cut(*WINDOW)))]
     tiles += [(f"b{i}", big(t)) for i, t in enumerate(desks())]
     tiles += [(f"m{i}", big(t)) for i, t in enumerate(waves())]
     tiles += [(f"d{i}", big(t)) for i, t in enumerate(leds())]
@@ -283,7 +279,7 @@ def png(rows):
 
 
 if __name__ == "__main__":
-    default = Path(__file__).resolve().parents[1] / "zmiana.png"
+    default = Path(__file__).resolve().parents[1] / "shift.png"
     target = Path(sys.argv[1]) if len(sys.argv) > 1 else default
     pixels, _ = sheet()
     target.write_bytes(png(pixels))

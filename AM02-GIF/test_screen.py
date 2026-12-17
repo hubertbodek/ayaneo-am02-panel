@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ekran as app
+import screen as app
 
 
 class Panel:
@@ -19,7 +19,7 @@ class Panel:
             app.FIRST: 0x7EDA04AC,
             app.CLOCK: 0xEA24FCC7,
             app.GIF: 0x031829E3,
-            app.SPRITES: zlib.crc32(app.asset(app.ZMIANA)),
+            app.SPRITES: zlib.crc32(app.asset(app.SHIFT)),
         }
         self.modes = []
         self.version = 3
@@ -31,7 +31,7 @@ class Panel:
             raise AssertionError("Invalid request or CRC")
         if self.silent:
             self.silent -= 1
-            raise app.a.PanelError("Brak odpowiedzi UART.")
+            raise app.a.PanelError("No UART response.")
         op = tx[4]
         rx = bytearray(29)
         rx[:5] = tx[:5]
@@ -45,14 +45,14 @@ class Panel:
         elif op == 13:
             self.restarts += 1
             self.silent = 2
-            raise app.a.PanelError("Brak odpowiedzi UART.")
+            raise app.a.PanelError("No UART response.")
         elif tx != app.a.PROBE:
             raise AssertionError(f"Unexpected write or command {op}")
         return bytes(rx)
 
 
 class WritablePanel(Panel):
-    """Przyjmuje op 8 i 9. cut przerywa transmisję po tylu blokach."""
+    """Accepts op 8 and 9. cut breaks the transfer after that many blocks."""
 
     def __init__(self, clock, cut=None):
         super().__init__()
@@ -67,7 +67,7 @@ class WritablePanel(Panel):
                 raise AssertionError("Invalid block")
             if self.cut == 0:
                 self.cut = None
-                raise app.a.PanelError("Przerwane")
+                raise app.a.PanelError("Interrupted")
             if self.cut:
                 self.cut -= 1
             self.data += tx
@@ -109,10 +109,10 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<HH", gif, 6), (960, 400))
 
     def test_switch_without_writing(self):
-        app.run(self.port, "stan")
+        app.run(self.port, "status")
         self.assertEqual(self.port.modes, [])
         app.run(self.port, "gif")
-        app.run(self.port, "zegar")
+        app.run(self.port, "clock")
         self.assertEqual(self.port.modes, [1, 1, 1, 0, 0, 0])
         self.assertEqual(self.port.restarts, 0)
 
@@ -124,14 +124,14 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(app.frame(13)[4:], bytes([13]) + bytes(248))
 
     def test_no_reinstall(self):
-        app.run(self.port, "wgraj")
+        app.run(self.port, "install")
         self.assertEqual(self.port.modes, [0, 0, 0])
 
     def test_mismatch_refuses_writes(self):
         for key in (app.FIRST, app.CLOCK, app.GIF):
             with self.subTest(key=key), patch.dict(self.port.files, {key: 123}):
                 with self.assertRaises(app.a.PanelError):
-                    app.run(self.port, "wgraj")
+                    app.run(self.port, "install")
                 with self.assertRaises(app.a.PanelError):
                     app.run(self.port, "gif")
         self.assertNotIn(1, self.port.modes)
@@ -141,47 +141,47 @@ class OfflineTests(unittest.TestCase):
         self.port.files[app.CLOCK] = 0x758BBBB4
         self.port.files[app.GIF] = 0
         with self.assertRaises(app.a.PanelError):
-            app.run(self.port, "wgraj")
+            app.run(self.port, "install")
 
     def test_views_install_and_restore(self):
-        views = zlib.crc32(app.asset(app.WIDOKI))
-        for before in (0x758BBBB4, 0xEA24FCC7, *app.OLD_VIEWS, *app.partial(app.WIDOKI)):
+        views = zlib.crc32(app.asset(app.VIEWS))
+        for before in (0x758BBBB4, 0xEA24FCC7, *app.OLD_VIEWS, *app.partial(app.VIEWS)):
             with self.subTest(before=before):
                 port = WritablePanel(before)
-                app.run(port, "widoki")
+                app.run(port, "views")
                 self.assertEqual(port.files[app.CLOCK], views)
                 self.assertEqual(port.restarts, 1)
-                app.run(port, "przywroc")
+                app.run(port, "restore")
                 self.assertEqual(port.files[app.CLOCK], 0x758BBBB4)
                 self.assertEqual(port.restarts, 2)
         port = WritablePanel(views)
-        app.run(port, "widoki")
+        app.run(port, "views")
         self.assertEqual(port.data, b"")
 
     def test_sprites_go_before_layout(self):
-        sprites = zlib.crc32(app.asset(app.ZMIANA))
-        for before in (0, *app.partial(app.ZMIANA)):
+        sprites = zlib.crc32(app.asset(app.SHIFT))
+        for before in (0, *app.partial(app.SHIFT)):
             with self.subTest(before=before):
                 port = WritablePanel(app.OLD_VIEWS[-1])
                 port.files[app.SPRITES] = before
-                app.run(port, "widoki")
+                app.run(port, "views")
                 self.assertEqual(port.written, [app.SPRITES, app.CLOCK])
                 self.assertEqual(port.files[app.SPRITES], sprites)
                 self.assertEqual(port.restarts, 2)
-        # Przerwany obrazek nie rusza układu, a kolejna próba go dokańcza.
+        # An interrupted image leaves the layout alone, and the next attempt completes it.
         port = WritablePanel(app.OLD_VIEWS[-1], 3)
         port.files[app.SPRITES] = 0
         with self.assertRaises(app.a.PanelError):
-            app.run(port, "widoki")
+            app.run(port, "views")
         self.assertEqual(port.files[app.CLOCK], app.OLD_VIEWS[-1])
         self.assertEqual(port.restarts, 1)
-        app.run(port, "widoki")
+        app.run(port, "views")
         self.assertEqual(port.files[app.SPRITES], sprites)
-        self.assertEqual(port.files[app.CLOCK], zlib.crc32(app.asset(app.WIDOKI)))
+        self.assertEqual(port.files[app.CLOCK], zlib.crc32(app.asset(app.VIEWS)))
         port = WritablePanel(app.OLD_VIEWS[-1])
         port.files[app.SPRITES] = 123
         with self.assertRaises(app.a.PanelError):
-            app.run(port, "widoki")
+            app.run(port, "views")
         self.assertEqual(port.written, [])
 
     def test_views_interrupted_restores_stock(self):
@@ -189,13 +189,13 @@ class OfflineTests(unittest.TestCase):
             with self.subTest(cut=cut):
                 port = WritablePanel(0xEA24FCC7, cut)
                 with self.assertRaises(app.a.PanelError):
-                    app.run(port, "widoki")
+                    app.run(port, "views")
                 self.assertEqual(port.files[app.CLOCK], 0x758BBBB4)
                 self.assertEqual(port.restarts, 1)
 
     def test_views_refuses_unknown_clock(self):
         with self.assertRaises(app.a.PanelError):
-            app.run(WritablePanel(123), "widoki")
+            app.run(WritablePanel(123), "views")
 
     def test_unrelated_assets_blocked(self):
         for op, key in [(8, app.FIRST), (8, "other"), (10, "other")]:

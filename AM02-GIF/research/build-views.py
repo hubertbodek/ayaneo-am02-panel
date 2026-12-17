@@ -1,10 +1,11 @@
-"""Buduje AM02-GIF/clock-widoki.bin z fabrycznego układu. Nie otwiera portu.
+"""Builds AM02-GIF/clock-views.bin from the stock layout. Opens no port.
 
-Układ wgrywa się raz. Dane przychodzą potem w zwykłej telemetrii: launcher
-składa z pięciu pól ukryty labText, a skrypt fscript rozkłada go na ekran.
-Format ramek opisują doba.py, sygnal.py i zmiana.py w katalogu głównym repo.
-Ramki S, P, A i B rysują wykres. Ramka L odsłania leżący na nim widok Sygnał,
-a ramka Z widok Zmiana, złożony z kafelków obrazka zmiana.png.
+The layout is installed once. Data then arrives in ordinary telemetry: the
+launcher joins five fields into a hidden labText, and an fscript script spreads
+it over the screen. view_day.py, view_signal.py and view_shift.py in the
+repository root describe the frames. Frames S, P, A and B draw the chart. Frame
+L reveals the Signal view on top of it, and frame Z the Shift view, assembled
+from the tiles in shift.png.
 """
 
 import runpy
@@ -13,22 +14,23 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-import doba
+import view_day
 
-ART = runpy.run_path(str(HERE / "build-zmiana.py"))
-SPRITES = "am02zmiana"      # nazwa obrazka na panelu, bez rozszerzenia
-TICK = 140                  # ms, jedna klatka animacji widoku Zmiana
+ART = runpy.run_path(str(HERE / "build-shift.py"))
+SPRITES = "am02shift"       # image name on the panel, without the extension
+TICK = 140                  # ms, one animation frame of the Shift view
 AXIS, NOW = 254, 712
 FONT = "SourceHanSansCN_Regular"
 BOLD = "SourceHanSansCN_Bold1"
 
-# Firmware ma AWTK z listopada 2022. Nie zna widget_get_child, a "var" w gałęzi,
-# która się nie wykonała, wywraca cały silnik. Stąd nazwy i zmienne globalne.
-# u0-u94 słupki nad osią, d0-d94 pod osią, n0-n6 godziny, t0-t6 ich kreski.
-# Mnożenie daje liczbę z ułamkiem, więc przed str() potrzebne jest int(). Zły
-# opis wycinka obrazka (#xywh) przerywa cały program, dlatego liczby do niego
-# pochodzą tylko z tablic, a pola ramki są ograniczane.
-# Zmiana: b0-b2 biurka, k0-k17 kartki, c0-c89 litery.
+# The firmware has AWTK from November 2022. It lacks widget_get_child, and a "var"
+# in a branch that did not run brings the whole engine down. Hence the names and
+# global variables.
+# u0-u94 bars above the axis, d0-d94 below it, n0-n6 hours, t0-t6 their ticks.
+# Multiplication gives a fraction, so str() needs int() first. A malformed image
+# region (#xywh) aborts the whole program, so its numbers come only from tables
+# and the frame fields are clamped.
+# Shift: b0-b2 desks, k0-k17 pages, c0-c89 letters.
 OPEN = """
 i=0
 w=0
@@ -106,8 +108,8 @@ if(s!=global.dz){
  c=substr(s,0,1)
  p=substr(s,1,14)+substr(s,19,31)+substr(s,54,22)+substr(s,80,10)
  if(len(s)!=91){
-  widget_set('syg','visible',false)
-  widget_set('zmi','visible',false)
+  widget_set('sig','visible',false)
+  widget_set('shift','visible',false)
   global.zo=0
  }
  if(len(s)!=91||c!=substr(s,90,1)){
@@ -139,25 +141,25 @@ if(s!=global.dz){
     bg='#000000'
     fg='#5c6068'
    }
-   widget_set('syg','style:normal:bg_color',bg)
-   widget_set('pasek','w',int(substr(p,4,3)))
-   widget_set('duzy','style:normal:text_color',fg)
-   widget_set('duzy','style:normal:font_size',int(substr(p,1,3)))
-   widget_set('duzy','text',trim(substr(p,7,16)))
-   widget_set('lewy','style:normal:text_color',fg)
-   widget_set('lewy','text',replace(replace(trim(substr(p,23,40)),'{','ó'),'}','ń'))
-   widget_set('prawy','style:normal:text_color',fg)
-   widget_set('prawy','text',trim(substr(p,63,14)))
+   widget_set('sig','style:normal:bg_color',bg)
+   widget_set('sigbar','w',int(substr(p,4,3)))
+   widget_set('sigbig','style:normal:text_color',fg)
+   widget_set('sigbig','style:normal:font_size',int(substr(p,1,3)))
+   widget_set('sigbig','text',trim(substr(p,7,16)))
+   widget_set('sigleft','style:normal:text_color',fg)
+   widget_set('sigleft','text',trim(substr(p,23,40)))
+   widget_set('sigright','style:normal:text_color',fg)
+   widget_set('sigright','text',trim(substr(p,63,14)))
   }
-  widget_set('syg','visible',true)
-  widget_set('zmi','visible',false)
+  widget_set('sig','visible',true)
+  widget_set('shift','visible',false)
   global.zo=0
  }
  if(c=='S'||c=='P'||c=='A'||c=='B'){
   widget_set('b','visible',true)
   widget_set('g','visible',true)
-  widget_set('syg','visible',false)
-  widget_set('zmi','visible',false)
+  widget_set('sig','visible',false)
+  widget_set('shift','visible',false)
   global.zo=0
  }
  if(c=='Z'){
@@ -179,12 +181,12 @@ if(s!=global.dz){
    q=substr(p,9,5)+'     '
    if(a>0){q='     '+substr(p,9,5)}
    q=q+substr(p,14,2)
-   if(substr(p,14,1)==' '){q=q+'      '}else{q=q+'gotowe'}
+   if(substr(p,14,1)==' '){q=q+'      '}else{q=q+'ready '}
    q=q+substr(p,16,60)
    if(a==0){q=q+'            '}
-   if(a==1){q=q+'Claude czeka'}
-   if(a==2){q=q+'Codex czeka '}
-   if(a==3){q=q+'agy czeka   '}
+   if(a==1){q=q+'Claude waits'}
+   if(a==2){q=q+'Codex waits '}
+   if(a==3){q=q+'agy waits   '}
    for(g=0;g<%(groups)d;g=g+1){
     r=substr('%(places)s',g*11,11)
     o=int(substr(r,0,2))
@@ -226,10 +228,10 @@ if(s!=global.dz){
    }
    global.zq=q
   }
-  widget_set('syg','visible',false)
+  widget_set('sig','visible',false)
   widget_set('b','visible',false)
   widget_set('g','visible',false)
-  widget_set('zmi','visible',true)
+  widget_set('shift','visible',true)
   global.zo=1
  }
  if(c=='S'){
@@ -251,8 +253,8 @@ if(s!=global.dz){
    global.dn=str(n)
    widget_set('view','style:normal:bg_color',bg)
    widget_set('labTime','style:normal:text_color',fg)
-   widget_set('os','style:normal:bg_color',fg)
-   widget_set('teraz','style:normal:bg_color',re)
+   widget_set('axis','style:normal:bg_color',fg)
+   widget_set('now','style:normal:bg_color',re)
    widget_set('m1','style:normal:bg_color',re)
    widget_set('m2','style:normal:bg_color',re)
    widget_set('h2','style:normal:text_color',mu)
@@ -271,8 +273,8 @@ if(s!=global.dz){
   }
   if(f==1){fg=re}
   widget_set('h1','style:normal:text_color',fg)
-  widget_set('h1','text',replace(replace(trim(substr(p,1,30)),'{','ó'),'}','ń'))
-  widget_set('h2','text',replace(replace(trim(substr(p,31,46)),'{','ó'),'}','ń'))
+  widget_set('h1','text',trim(substr(p,1,30)))
+  widget_set('h2','text',trim(substr(p,31,46)))
  }
  if(c=='P'){
   f=int(substr(p,0,1))
@@ -286,14 +288,14 @@ if(s!=global.dz){
   }
   if(f==1){
    ink='#1a0503'
-   widget_set('blok','style:normal:bg_color','#ff5c4d')
+   widget_set('badge','style:normal:bg_color','#ff5c4d')
   }
   if(f==2){
    ink='#04160c'
-   widget_set('blok','style:normal:bg_color','#35c27a')
+   widget_set('badge','style:normal:bg_color','#35c27a')
   }
   if(f>0){mut=ink}
-  widget_set('blok','visible',f>0)
+  widget_set('badge','visible',f>0)
   widget_set('m1','visible',f==0&&len(q1)>0)
   widget_set('m2','visible',len(q3)>0)
   widget_set('p1','style:normal:text_color',ink)
@@ -392,25 +394,25 @@ true
 """
 
 
-# Napisy widoku Zmiana: pierwsza litera, ile liter, środek x, góra y, krój.
+# Shift view texts: first letter, letter count, x center, y top, ink.
 PLACES = (
-    (0, 5, 520, 14, "duzy"),        # zegar
-    (5, 5, 112, -4, "sciana"),      # zegar, gdy ktoś czeka
-    (10, 2, 112, 200, "duzy"),      # liczba gotowych
-    (12, 6, 112, 270, "sciana"),    # słowo gotowe
-    (18, 7, 112, 346, "zloty"),
-    (25, 9, 336, 346, "podloga"),   # podpisy biurek
-    (34, 9, 520, 346, "podloga"),
-    (43, 9, 704, 346, "podloga"),
-    (52, 7, 348, 108, "czeka"),
-    (59, 2, 76, 270, "sciana"),     # ilu jeszcze czeka
-    (61, 17, 520, 346, "podloga"),
-    (78, 12, 348, 50, "dymek"),
+    (0, 5, 520, 14, "large"),       # clock
+    (5, 5, 112, -4, "wall"),        # clock while someone waits
+    (10, 2, 112, 200, "large"),     # how many are ready
+    (12, 6, 112, 270, "wall"),      # the word "ready"
+    (18, 7, 112, 346, "gold"),
+    (25, 9, 336, 346, "floor"),     # desk captions
+    (34, 9, 520, 346, "floor"),
+    (43, 9, 704, 346, "floor"),
+    (52, 7, 348, 108, "waiting"),
+    (59, 2, 76, 270, "wall"),       # how many more wait
+    (61, 17, 520, 346, "floor"),
+    (78, 12, 348, 50, "bubble"),
 )
 
 
-def zmiana():
-    """Położenie kafelków i liter jako napisy o stałym skoku."""
+def shift_values():
+    """Positions of tiles and letters as fixed-stride strings."""
     _, spots = ART["sheet"]()
     glyphs, inks = ART["GLYPHS"], list(ART["INKS"])
     starts, at = [], 0
@@ -426,7 +428,7 @@ def zmiana():
 
     letters = PLACES[-1][0] + PLACES[-1][1]
     if any(spots[k][0] for k in inks):
-        raise ValueError("Paski liter muszą zaczynać się od lewej krawędzi.")
+        raise ValueError("Letter strips must start at the left edge.")
     return {
         "image": SPRITES,
         "desks": "".join(f"{x * 4:03}" for x in ART["DESKS"]),
@@ -454,21 +456,21 @@ def zmiana():
 
 def script(text):
     values = {
-        **zmiana(),
-        "slots": doba.SLOTS,
+        **shift_values(),
+        "slots": view_day.SLOTS,
         "hours": 7,
-        "first": NOW - 2 - doba.STEP,
-        "step": doba.STEP,
-        "hour": 60 // doba.MINUTES * doba.STEP,
+        "first": NOW - 2 - view_day.STEP,
+        "step": view_day.STEP,
+        "hour": 60 // view_day.MINUTES * view_day.STEP,
         "above": AXIS - 3,
         "below": AXIS + 3,
         "tick": AXIS - 3,
         "now": NOW - 2,
         "limit": NOW - 18,
         "font": FONT,
-        "second": doba.SLOTS - doba.FIRST_PART,
-        "alphabet": doba.ALPHABET,
-        "heights": "".join(f"{h:02}" for h in doba.HEIGHTS),
+        "second": view_day.SLOTS - view_day.FIRST_PART,
+        "alphabet": view_day.ALPHABET,
+        "heights": "".join(f"{h:02}" for h in view_day.HEIGHTS),
     }
     return "\n".join(line.strip() for line in (text % values).strip().splitlines())
 
@@ -494,7 +496,7 @@ def label(name, rect, size, align="left", text="", color="#a0a4ac", font=FONT):
 
 
 def picture(name, rect, tile=None):
-    """Kafelek. rect w dużych pikselach, tile to jego miejsce w arkuszu."""
+    """A tile. rect is in large pixels, tile is its place in the sheet."""
     out = view(name, [v * 4 for v in rect])
     if tile:
         x, y = tile
@@ -506,7 +508,7 @@ def picture(name, rect, tile=None):
 def scene():
     _, spots = ART["sheet"]()
     whole = [0, 0, 960, 400]
-    out = view("zmi", whole, "#1d4048", visible="false")
+    out = view("shift", whole, "#1d4048", visible="false")
     dx, dy, dw, dh = ART["TILE"]
     bubble = view("zc", whole, visible="false")
     bubble["children"] = [
@@ -522,8 +524,8 @@ def scene():
             [0, 0, 16, 4], [8, 4, 4, 4], [4, 8, 4, 4], [0, 12, 16, 4])]
         zzz.append(z)
     out["children"] = [
-        picture("zt", [0, 0, 240, 100], spots["pokoj"]),
-        picture("zo", ART["WINDOW"], spots["dzien"]),
+        picture("zt", [0, 0, 240, 100], spots["room"]),
+        picture("zo", ART["WINDOW"], spots["day"]),
         picture("zd", ART["LEDS"]),
         view("zb", [844, 164, 16, 16], ART["GREEN"]),
         *(picture(f"b{i}", [x + dx, dy, dw, dh]) for i, x in enumerate(ART["DESKS"])),
@@ -554,7 +556,7 @@ def build(stock, codec):
     tree["props"] += [["on:window_open", script(OPEN)], ["on:timer", script(TIMER)]]
     screen = tree["children"][0]["children"][0]
     by_name = {dict(n["props"])["name"]: n for n in screen["children"]}
-    # Launcher dalej ustawia te trzy etykiety, więc zostają, tylko poza ekranem.
+    # The launcher still sets these three labels, so they stay, just off screen.
     for name in ("labAMPM", "labDayMouthYear", "labText"):
         by_name[name]["rect"] = [0, 500, 10, 10]
     time = by_name["labTime"]
@@ -569,9 +571,9 @@ def build(stock, codec):
         label("l2", [44, 326, 300, 32], 25, text="Codex, agy"),
         view("g", [0, 0, 960, 400]),
         view("b", [0, 0, 960, 400]),
-        view("os", [44, AXIS - 1, NOW - 46, 2]),
-        view("teraz", [NOW - 2, 154, 4, 200]),
-        view("blok", [726, 160, 190, 84], visible="false",
+        view("axis", [44, AXIS - 1, NOW - 46, 2]),
+        view("now", [NOW - 2, 154, 4, 200]),
+        view("badge", [726, 160, 190, 84], visible="false",
              **{"style:normal:round_radius": 4}),
         view("m1", [734, 170, 7, 26], visible="false"),
         view("m2", [734, 270, 7, 26], visible="false"),
@@ -580,24 +582,24 @@ def build(stock, codec):
         label("p3", [752, 264, 190, 38], 27, color=light),
         label("p4", [752, 302, 190, 38], 27),
     ]
-    # Widoczny od startu, żeby przed pierwszą ramką nie mignął pusty wykres.
-    lamp = view("syg", [0, 0, 960, 400], "#101113")
+    # Visible from the start, so no empty chart flashes before the first frame.
+    lamp = view("sig", [0, 0, 960, 400], "#101113")
     lamp["children"] = [
-        view("pasek", [0, 0, 0, 400], "#e04c00"),
-        label("duzy", [42, -60, 910, 426], 100, font=BOLD),
-        label("lewy", [48, 306, 864, 64], 58, font=BOLD),
-        label("prawy", [612, 306, 300, 64], 58, "right", font=BOLD),
+        view("sigbar", [0, 0, 0, 400], "#e04c00"),
+        label("sigbig", [42, -60, 910, 426], 100, font=BOLD),
+        label("sigleft", [48, 306, 864, 64], 58, font=BOLD),
+        label("sigright", [612, 306, 300, 64], 58, "right", font=BOLD),
     ]
     screen["children"] += [lamp, scene()]
     out = codec["encode"](tree)
     if codec["decode"](out) != tree:
-        raise ValueError("Układ zmienił się po zapisie.")
+        raise ValueError("The layout changed after encoding.")
     return out
 
 
 if __name__ == "__main__":
     codec = runpy.run_path(str(HERE / "am02-inspect.py"))
     data = build((HERE.parent / "clock-stock.bin").read_bytes(), codec)
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "clock-widoki.bin"
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "clock-views.bin"
     target.write_bytes(data)
     print(target, len(data), "B")

@@ -4,10 +4,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from odbiornik import Receiver
+from receiver import Receiver
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import ekran as app
+import screen as app
 
 
 def fresh():
@@ -70,7 +70,7 @@ def test():
     p = Port(fresh())
     p.corrupt = True
     original = dict(p.em.files)
-    app.run(p, "wgraj")
+    app.run(p, "install")
     assert p.reject == 1
     assert p.writes == [app.PREFIX + app.GIF, app.PREFIX + app.CLOCK]
     assert p.em.files[app.PREFIX + app.GIF] == app.asset(app.ART)
@@ -79,16 +79,16 @@ def test():
     print("ARM 8/9/10. Byte match after corrupt block rejection and retransmission.")
     app.run(p, "gif")
     assert p.modes[-1] == 1
-    app.run(p, "zegar")
+    app.run(p, "clock")
     assert p.modes[-1] == 0
-    app.run(p, "wgraj")
+    app.run(p, "install")
     assert len(p.writes) == 2
-    app.run(p, "przywroc")
+    app.run(p, "restore")
     assert all(p.em.files[k] == v for k, v in original.items())
     print("Second install skipped. All original files restored byte for byte.")
     p.fail = True
     try:
-        app.run(p, "wgraj")
+        app.run(p, "install")
     except app.a.PanelError as e:
         assert str(e) == "outage"
     else:
@@ -99,7 +99,7 @@ def test():
         q = Port(fresh())
         q.em.files[app.PREFIX + k] = b"unknown resource"
         try:
-            app.run(q, "wgraj")
+            app.run(q, "install")
         except app.a.PanelError:
             pass
         else:

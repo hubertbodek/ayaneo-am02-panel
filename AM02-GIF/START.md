@@ -1,93 +1,95 @@
-# HOME LAB na ekranie AYANEO AM02
+# HOME LAB on the AYANEO AM02 screen
 
-**Na egzemplarzu testowym pliki są już wgrane.** Właściciel potwierdził ruch zielonej grafiki obok HOME LAB. Po wybudzeniu Windowsa raz wrócił widok dużej daty. Wybranie drugiego układu i przesunięcie palcem od statystyk do zegara przywróciło animację bez zapisu plików. [Wyniki testów i ograniczenia](WYNIKI.md)
+**The files are already installed on the test unit.** The owner confirmed that the green graphic next to HOME LAB moves. After waking Windows, the large date view came back once. Selecting the second layout and swiping from the stats to the clock brought the animation back without writing files. [Test results and limitations](RESULTS.md)
 
-## Pierwsze uruchomienie w Omarchy
+## First run on Omarchy
 
-W sesji **Just try Omarchy** otwórz terminal w katalogu `AM02-GIF` z pobranego repozytorium. Do uruchomienia wystarczy Python 3.9 lub nowszy bez dodatkowych pakietów. Używaj tylko sprawdzonej kopii.
+In a **Just try Omarchy** session open a terminal in the `AM02-GIF` directory of the downloaded repository. Python 3.9 or later is enough, with no extra packages. Use only a copy you have verified.
 
 ```bash
-python3 -I -B ekran.py test
-sudo python3 -I -B ekran.py stan
-sudo python3 -I -B ekran.py gif --sekundy 60
+python3 -I -B screen.py test
+sudo python3 -I -B screen.py status
+sudo python3 -I -B screen.py gif --seconds 60
 ```
 
-Wynik `stan` po instalacji HOME LAB powinien zawierać kolejno `7eda04ac`, `ea24fcc7` i `031829e3`. Czwarta suma dotyczy obrazka widoków i bez niego wynosi `00000000`. Sprawdź na obudowie animację i stronę statystyk, po czym wróć do zegara. Po minucie kończy się przesyłanie pomiarów. Polecenie `gif` można powtarzać bez ponownego wgrywania grafiki. Duża data oznacza pierwszy układ zegara. W razie błędu dostępu albo niezgodnych sum zachowaj komunikat i nie uruchamiaj polecenia `wgraj` na próbę.
+After HOME LAB is installed, `status` should print `7eda04ac`, `ea24fcc7` and `031829e3`, in that order. The fourth checksum belongs to the image for the views and is `00000000` without it. Check the animation and the stats page on the device, then return to the clock. Metrics stop after a minute. You can repeat `gif` without installing the graphic again. A large date means the first clock layout. If access fails or the checksums do not match, keep the message and do not run `install` as an experiment.
 
-Nie uruchamiaj jednocześnie starszego klienta `am02.py` lub `am02-omarchy.py`. Oba wybierają pierwszy zegar. Klient `ekran.py` obsługuje CPU, RAM i dostępne czujniki AMD. FPS i TDP pozostają zerowe. Nie ustawia mocy, obrotów wentylatora ani głośności komputera.
+Do not run the older `am02.py` or `am02-omarchy.py` client at the same time. Both select the first clock. `screen.py` supports CPU, RAM and the available AMD sensors. FPS and TDP stay at zero. It does not set power, fan speed or the computer's volume.
 
-## Sterowanie w Windows
+## Control from Windows
 
-Obudź ekranik dotknięciem i przesuń palcem do zegara. Jeśli działa skrypt do statystyk, zatrzymaj go na czas przełączania. Jeden program na raz może korzystać z COM1.
+Touch the panel to wake it and swipe to the clock. If a stats script is running, stop it while switching. Only one program at a time can use COM1.
 
-| Chcę | Plik do uruchomienia |
+| I want to | File to run |
 |---|---|
-| Obejrzeć animację HOME LAB | [Pokaz-GIF.cmd](Pokaz-GIF.cmd) |
-| Wrócić do zwykłego zegara | [Pokaz-zegar.cmd](Pokaz-zegar.cmd) |
-| Sprawdzić sumy plików na panelu | [Sprawdz-panel.cmd](Sprawdz-panel.cmd) |
+| See the HOME LAB animation | [Show-GIF.cmd](Show-GIF.cmd) |
+| Return to the regular clock | [Show-clock.cmd](Show-clock.cmd) |
+| Check the file checksums on the panel | [Check-panel.cmd](Check-panel.cmd) |
 
-Pierwsze dwa skróty wysyłają ustawienia języka angielskiego, ciemnego motywu i zegara 24 h oraz bieżący czas i dane z Windows. Wybierają drugi lub pierwszy układ zegara. Przesuń palcem do zegara, jeśli widzisz statystyki. Po ponownym uruchomieniu, zmianie motywu lub po włączeniu innego programu do statystyk może być potrzebne ponowne wybranie GIF-a. Program kończy pracę po wysłaniu ustawień. Brak automatycznego uruchamiania.
+The first two shortcuts send the settings for English, the dark theme and a 24 h clock, plus the current time and data from Windows. They select the second or the first clock layout. Swipe to the clock if you see the stats. You may have to select the GIF again after a restart, a theme change or starting another stats program. The program exits after sending the settings. Nothing starts automatically.
 
-Oczekiwany wygląd przedstawia [plik GIF](AM02-home-lab.gif). Obok napisu HOME LAB widać zieloną animację złożoną z kwadratów. To gotowy obraz 960 × 400 px. Ma 12 klatek po 140 ms, co daje pętlę 1,68 s. Pasek na samym GIF-ie jest elementem animacji.
+The [GIF file](AM02-home-lab.gif) shows the expected look. A green animation made of squares appears next to the HOME LAB label. It is a finished 960 × 400 px image with 12 frames of 140 ms, which gives a 1.68 s loop. The bar in the GIF itself is part of the animation.
 
-## Przywrócenie oryginalnego układu UI 3
+## Restoring the original UI 3 layout
 
-Aby tylko wrócić do zegara, wystarczy **Pokaz-zegar.cmd**. Poniższe dwa narzędzia trwale zapisują pliki w pamięci ekraniku. Wymagają działającego panelu UI 3 i stałego zasilania. Skróty Windows proszą o potwierdzenie klawiszem T. Nie wyłączaj komputera do zakończenia operacji.
+To just return to the clock, **Show-clock.cmd** is enough. The two tools below write files to the panel's memory permanently. They need a working UI 3 panel and stable power. The Windows shortcuts ask you to confirm with the Y key. Do not turn the computer off until the operation finishes.
 
-* **Przywroc-uklad.cmd** odtwarza fabryczny drugi zegar ciemnego motywu z pakietu UI 3. Dodatkowy GIF pozostaje w katalogu obrazów jako nieużywany plik. Wersja panelu pozostaje 3.
-* **Wgraj-HOME-LAB.cmd** służy do ponownego zainstalowania tej samej animacji po przywróceniu układu. Następnie włącz **Pokaz-GIF.cmd**. Skrypt sprawdza sumy obu zegarów i obrazu. Jeżeli zasoby są już poprawne, pomija zapis.
+* **Restore-layout.cmd** restores the stock second clock of the dark theme from the UI 3 package. The extra GIF stays in the image directory as an unused file. The panel version stays at 3.
+* **Install-HOME-LAB.cmd** installs the same animation again after the layout was restored. Then run **Show-GIF.cmd**. The script checks the checksums of both clocks and the image. If the resources are already correct, it skips the write.
 
-Jeżeli na ekraniku pozostał zegar, zamknij jego widok gestem i wróć do niego po kilku sekundach. Gdyby widok zniknął albo przestał reagować, użyj **Pokaz-zegar.cmd**. Jeśli nadal występują problemy, zapisz komunikat z **Sprawdz-panel.cmd**. Przy braku odpowiedzi UART nie próbuj wgrywać plików w ciemno.
+If the clock is still on the panel, close its view with a gesture and return to it after a few seconds. If the view disappears or stops responding, use **Show-clock.cmd**. If problems persist, save the message from **Check-panel.cmd**. If the UART does not respond, do not try to install files blindly.
 
-Nie podmieniaj plików BIN ani GIF w tym katalogu. Zestaw dopuszcza wyłącznie określone pliki z tabeli. Do obsługi wystarczy Python 3.9 lub nowszy bez dodatkowych bibliotek. Skróty używają zmiennej `AM02_PYTHON` lub poleceń `py` i `python`.
+Do not replace the BIN or GIF files in this directory. The kit accepts only the specific files listed in the table. Python 3.9 or later is enough, with no extra libraries. The shortcuts use the `AM02_PYTHON` variable or the `py` and `python` commands.
 
-## Omarchy Live i Linux
+## Omarchy Live and Linux
 
-Zatrzymaj poprzedni skrypt do statystyk, jeśli działa. Wymagany jest Python 3.9+ oraz dostęp do portu szeregowego. Program wykrywa AM02 i port 0x3F8 na podstawie sysfs. Odmawia otwarcia konsoli systemowej. Jeśli brakuje uprawnień, w sesji Live poprzedź polecenie słowem `sudo` po sprawdzeniu pochodzenia plików.
+Stop the previous stats script if it is running. You need Python 3.9+ and access to the serial port. The program finds the AM02 and the port at 0x3F8 through sysfs. It refuses to open a system console. If permissions are missing in a Live session, prefix the command with `sudo` after checking where the files came from.
 
 ```bash
-python3 -I -B ekran.py test
-python3 -I -B ekran.py stan
-python3 -I -B ekran.py gif
-python3 -I -B ekran.py zegar
+python3 -I -B screen.py test
+python3 -I -B screen.py status
+python3 -I -B screen.py gif
+python3 -I -B screen.py clock
 ```
 
-Ostatnie dwie komendy służą do wyboru widoku. Uruchom tę, której potrzebujesz. Opcja `--sekundy 60` pozwala dodatkowo aktualizować statystyki przez minutę. Domyślne `test` sprawdza wyłącznie pliki na komputerze. Komenda `stan` odczytuje sumy z panelu. Jeśli drugi zegar ma CRC32 `ea24fcc7`, a GIF `031829e3`, pliki są już w urządzeniu.
+The last two commands select the view. Run the one you need. The `--seconds 60` option also updates the stats for a minute. The default `test` checks only the files on the computer. `status` reads the checksums from the panel. If the second clock has CRC32 `ea24fcc7` and the GIF `031829e3`, the files are already on the device.
 
-**Trwały zapis pod Linuksem** jest dostępny przez `python3 -I -B ekran.py wgraj`, a przywrócenie drugiego zegara przez `python3 -I -B ekran.py przywroc`. Te dwa polecenia wykonują zapis bez kolejnego pytania. Nie używaj ich do zwykłego przełączania widoków. Zapewnij ciągłe zasilanie i nie usypiaj sprzętu podczas zapisu. Nie uruchamiaj równolegle innych programów do ekranu.
+**A persistent write on Linux** is available through `python3 -I -B screen.py install`, and `python3 -I -B screen.py restore` restores the second clock. These two commands write without another prompt. Do not use them for ordinary view switching. Keep the power connected and do not let the machine sleep during a write. Do not run other panel programs in parallel.
 
-Przetestowano polecenia z jądrem z ISO Omarchy 4.6.1, w QEMU z minimalnym systemem w pamięci RAM i Pythonem 3.12.16 z Alpine. Symulowany odbiornik UI 3 korzystał z funkcji ARM producenta. Test obejmował komendy `test`, `stan`, `wgraj`, `gif`, `zegar`, `przywroc` i ponowne `stan`. W teście ponowiono celowo uszkodzony blok. Pozostaje sprawdzić bezpośredni dostęp do fizycznego portu po starcie komputera z pendrive'a.
+The commands were tested with the kernel from the Omarchy 4.6.1 ISO, in QEMU with a minimal system in RAM and Python 3.12.16 from Alpine. The simulated UI 3 receiver used the vendor's ARM functions. The test covered checking files, reading checksums, installing, selecting the GIF, selecting the clock, restoring and reading the checksums again. A deliberately corrupted block was retransmitted.
 
-## Układ widoków
+## Views layout
 
-`python3 -I -B ekran.py widoki` trwale wgrywa na miejsce drugiego zegara układ z widokami Doba, Sygnał i Zmiana. Przed nim wysyła obrazek `zmiana.png`, jeśli panel go jeszcze nie ma. Przyjmuje układ fabryczny, HOME LAB, oba wcześniejsze układy widoków albo własny zapis przerwany na granicy bloku. Układ zajmuje cztery bloki, a obrazek dziesięć. Po przerwanej transmisji program sam odtwarza układ fabryczny, o ile panel nadal odpowiada. `przywroc` w każdej chwili wraca do fabrycznego układu, a nieużywany obrazek zostaje na panelu. Po zapisie program restartuje interfejs panelu, który wraca na stronie statystyk. Przesuń wtedy palcem do zegara. Dane podaje `am02.py --t3 … --widok PLIK`. Przełączanie widoków nie wymaga kolejnego zapisu.
+`python3 -I -B screen.py views` permanently installs a layout with the Day, Signal and Shift views in place of the second clock. Before it, the program sends the `shift.png` image if the panel does not have it yet. It accepts the stock layout, HOME LAB, all earlier view layouts, or its own write interrupted at a block boundary. The layout takes four blocks and the image ten. After an interrupted transfer the program restores the stock layout itself, as long as the panel still responds. `restore` returns to the stock layout at any time, and the unused image stays on the panel. An image from an earlier version of the views also stays as an unused file. After a write the program restarts the panel interface, which comes back on the stats page. Swipe to the clock then. `am02.py --t3 … --view FILE` supplies the data. Switching between views needs no further write.
 
-Jeśli statystyki same wysuwają się co sekundę, zatrzymaj usługę i uruchom `ekran.py restart`. Polecenie restartuje tylko interfejs panelu i niczego nie zapisuje. Opis błędu jest w [PROTOKOL.md](../PROTOKOL.md).
+If the stats slide in by themselves every second, stop the service and run `screen.py restart`. It restarts only the panel interface and writes nothing. [PROTOCOL.md](../PROTOCOL.md) describes the bug.
 
-Plik powstaje z `clock-stock.bin` poleceniem `python3 badania/build-widoki.py`, a `zmiana.png` poleceniem `python3 badania/build-zmiana.py`. Litery w obrazku pochodzą z fontu Jersey 10 na [licencji OFL](badania/OFL-Jersey.txt). Układ sprawdzono w czytniku ARM producenta i w silniku AWTK z listopada 2022 na PC. Właściciel potwierdził wygląd wszystkich trzech widoków na fizycznym panelu 17 grudnia 2026.
+`python3 research/build-views.py` builds the layout from `clock-stock.bin`, and `python3 research/build-shift.py` builds `shift.png`. The letters in the image come from the Jersey 10 font under the [OFL license](research/OFL-Jersey.txt). The layout was checked in the vendor's ARM reader and in the November 2022 AWTK engine on a PC. On 17 December 2026 the owner confirmed the look of all three views on the physical panel with the previous set of labels. The current English labels have not been on a physical panel yet.
 
-## Jak odczytać wynik sprawdzenia
+## Reading the check result
 
-| Zasób w ciemnym motywie | Oczekiwane CRC32 |
+| Resource in the dark theme | Expected CRC32 |
 |---|---|
-| Pierwszy zegar | `7eda04ac` |
-| Drugi zegar, fabryczny UI 3 | `758bbbb4` |
-| Drugi zegar z obsługą GIF-a | `ea24fcc7` |
-| Drugi zegar, trzy widoki | `5ec58a36` |
-| `images/xx/am02zmiana.png` | `66584d78` |
-| Drugi zegar, wcześniejszy układ z samą Dobą | `54b4ebf0` |
-| AM02-home-lab.gif, na panelu am02lab.gif | `031829e3` |
+| First clock | `7eda04ac` |
+| Second clock, stock UI 3 | `758bbbb4` |
+| Second clock with GIF support | `ea24fcc7` |
+| Second clock, three views | `ddd60f96` |
+| `images/xx/am02shift.png` | `11b17170` |
+| Second clock, earlier layout with three views | `5ec58a36` |
+| Second clock, earlier layout with Day and Signal | `51dda9f5` |
+| Second clock, earlier layout with Day only | `54b4ebf0` |
+| AM02-home-lab.gif, am02lab.gif on the panel | `031829e3` |
 
-Pliki `clock-stock.bin`, `clock-gif.bin` i `clock-widoki.bin` są danymi układu AWTK. Oryginał pochodzi z pakietu AYANEO UI 3. Układ z animacją zachowuje wszystkie etykiety oryginału, a na wierzchu umieszcza kontrolkę GIF. Narzędzia w tym katalogu nie aktualizują oprogramowania panelu. Nie dysponujemy kopią fabrycznego UI 2.
+`clock-stock.bin`, `clock-gif.bin` and `clock-views.bin` are AWTK layout data. The original comes from the AYANEO UI 3 package. The layout with the animation keeps all labels of the original and puts a GIF widget on top. The tools in this directory do not update the panel's software. We have no copy of the stock UI 2.
 
-## Odtworzenie testów offline
+## Reproducing the offline tests
 
-Podstawowe testy można wykonać bez sprzętu i dodatkowych pakietów poleceniem `python3 -I -B test_ekran.py`. Opcjonalne skrypty w katalogu `badania` wymagają Pythona 3.10+, Pillow, pyelftools i Unicorn. W poniższych poleceniach `FW` oznacza ścieżkę do rozpakowanego pakietu AYANEO UI 3, zawierającego `launcher-comm` i katalog `release`. W zestawie nie ma programu aktualizującego ani bibliotek producenta.
+The basic tests need no hardware or extra packages. Run `python3 -I -B test_screen.py`. The optional scripts in the `research` directory need Python 3.10+, Pillow, pyelftools and Unicorn. In the commands below `FW` is the path to the unpacked AYANEO UI 3 package, which contains `launcher-comm` and the `release` directory. The kit includes neither the updater nor the vendor libraries.
 
 ```bash
-python badania/test-zegara.py FW
-python badania/test-transfer.py FW
-python badania/test-gif-arm.py FW/release/bin/libawtk.so AM02-home-lab.gif
+python research/test-clock.py FW
+python research/test-transfer.py FW
+python research/test-gif-arm.py FW/release/bin/libawtk.so AM02-home-lab.gif
 ```
 
-Testy korzystają z procedur ARM producenta w emulatorze. Operacje na strumieniach plików, porcie szeregowym i pamięci współdzielonej zastąpiono symulacją. Testy obejmują składanie układu, odzyskanie oryginalnych bajtów, porównanie klatek z Pillow, odrzucenie uszkodzonego bloku, przerwanie zapisu i odmowę nadpisania obcych zasobów. Potwierdzenie CRC w sprzęcie dowodzi zgodności danych przesyłanych do panelu w granicach tego testu. Płynność animacji i działanie dotyku ocenia się na fizycznym ekranie.
+The tests run the vendor's ARM routines in an emulator. Operations on file streams, the serial port and shared memory are simulated. The tests cover assembling the layout, recovering the original bytes, comparing frames with Pillow, rejecting a corrupted block, interrupting a write and refusing to overwrite unknown resources. Within this test, a CRC confirmed by the hardware proves that the data sent to the panel matches. Judge the smoothness of the animation and touch on the physical screen.

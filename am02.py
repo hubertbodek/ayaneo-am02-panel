@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AYANEO Retro Mini PC AM02 · panel UART. Python 3.9+, biblioteka standardowa."""
+"""AYANEO Retro Mini PC AM02 · UART panel. Python 3.9+, standard library only."""
 import argparse
 import contextlib
 import datetime
@@ -27,9 +27,9 @@ def crc(frame):
 
 
 def telemetry(now, m, labels=(), wake=False, fields=None):
-    """Pozycje od początku całej ramki. Pola bez pomiarów pozostają zerowe.
+    """Offsets count from the start of the whole frame. Fields without readings stay zero.
 
-    fields to ramka widoku z widoki.py: (przesunięcie, bajty). Wybiera drugi zegar.
+    fields is a view frame from views.py: (offset, bytes). It selects the second clock.
     """
     b = bytearray(253)
     b[4] = 2
@@ -52,17 +52,17 @@ def telemetry(now, m, labels=(), wake=False, fields=None):
             b[offset:offset+len(raw)] = raw
     b[:4] = crc(b)
     if wake:
-        # AYASpace 3.0.0.29 wpisuje flagi dopiero PO obliczeniu CRC.
-        # Odpowiedź zawiera CRC całego zmienionego payloadu.
+        # AYASpace 3.0.0.29 sets the flags only AFTER computing the CRC.
+        # The reply contains the CRC of the whole modified payload.
         b[13:15] = b"\x01\x01"
     return bytes(b)
 
 
 def validate(tx, rx):
     if len(rx) != 29 or rx[:4] != crc(tx) or rx[4] != tx[4]:
-        raise PanelError(f"Niepoprawna odpowiedź panelu ({len(rx)} B).")
+        raise PanelError(f"Invalid panel reply ({len(rx)} B).")
     if tx == PROBE and rx[:5] != PROBE[:5]:
-        raise PanelError("Nie rozpoznano AM02.")
+        raise PanelError("AM02 not recognized.")
     return rx
 
 
@@ -81,7 +81,7 @@ def linux_target(root=Path("/sys")):
     if read("class/dmi/id/sys_vendor").upper() != "AYANEO" or not (
             read("class/dmi/id/product_name").upper().endswith("RETRO MINI PC AM02")
             or read("class/dmi/id/board_name").upper() == "AM02"):
-        raise PanelError("Model komputera nie pasuje do AYANEO AM02.")
+        raise PanelError("This computer is not an AYANEO AM02.")
     found = []
     for p in (root / "class/tty").glob("ttyS[0-9]*/port"):
         try:
@@ -90,10 +90,10 @@ def linux_target(root=Path("/sys")):
         except (OSError, ValueError):
             continue
     if len(found) != 1:
-        raise PanelError("Brak jednoznacznego aktywnego UART 0x3F8. Sprawdź instrukcję.")
+        raise PanelError("No single active UART at 0x3F8. See the instructions.")
     tty = found[0]
     if read(tty / "console") != "N" or tty.name in read("class/tty/console/active").split():
-        raise PanelError(f"{tty.name} jest konsolą systemową. Przerywam.")
+        raise PanelError(f"{tty.name} is a system console. Stopping.")
     return "/dev/" + tty.name
 
 
@@ -108,7 +108,7 @@ def windows_target():
             val(r"SYSTEM\CurrentControlSet\Enum\ACPI\PNP0500\1\Device Parameters",
                 "PortName") != "COM1" or
             val(r"HARDWARE\DEVICEMAP\SERIALCOMM", r"\Device\Serial0") != "COM1"):
-        raise PanelError("Nie rozpoznano płyty AM02 z fabrycznym COM1.")
+        raise PanelError("No AM02 board with the factory COM1 found.")
     return "COM1"
 
 
@@ -136,21 +136,21 @@ def linux_serial(device):
                     r = [] if writing else [fd]
                     w = [fd] if writing else []
                     if remaining <= 0 or not any(select.select(r, w, [], remaining)):
-                        raise PanelError("Brak odpowiedzi UART.")
+                        raise PanelError("No UART response.")
                 t.tcflush(fd, t.TCIFLUSH)
                 sent = 0
                 while sent < len(tx):
                     wait(True)
                     n = os.write(fd, tx[sent:])
                     if not n:
-                        raise PanelError("Niepełny zapis.")
+                        raise PanelError("Incomplete write.")
                     sent += n
                 rx = bytearray()
                 while len(rx) < 29:
                     wait(False)
                     chunk = os.read(fd, 29-len(rx))
                     if not chunk:
-                        raise PanelError("Port zamknięty.")
+                        raise PanelError("Port closed.")
                     rx.extend(chunk)
                 return bytes(rx)
         try:
@@ -197,7 +197,7 @@ def windows_serial(device):
                 ok(k.PurgeComm(h, 8))
                 ok(k.WriteFile(h, tx, len(tx), c.byref(n), None))
                 if n.value != len(tx):
-                    raise PanelError("Niepełny zapis.")
+                    raise PanelError("Incomplete write.")
                 ok(k.ReadFile(h, rx, len(rx), c.byref(n), None))
                 return rx.raw[:n.value]
         try:
@@ -366,62 +366,62 @@ def t3_fields(status, m, elapsed):
 
 
 class View:
-    """Wybrany widok T3. Stan czyta rzadko, ramki liczy co sekundę."""
+    """The chosen T3 view. Reads the state rarely, computes frames every second."""
 
     def __init__(self, choice, folder):
-        # Przy -I katalog skryptu nie trafia do sys.path.
+        # With -I the script directory is not added to sys.path.
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import doba
-        import widoki
-        self.doba, self.widoki = doba, widoki
-        self.choice, self.folder, self.feed = choice, folder, doba.Feed()
+        import view_day
+        import views
+        self.day, self.views = view_day, views
+        self.choice, self.folder, self.feed = choice, folder, view_day.Feed()
 
     def check(self):
-        """Odświeża wybór i stan. Zwraca napis do dziennika."""
-        name = self.widoki.chosen(self.choice)
-        self.module = self.widoki.WIDOKI[name][0]
-        self.state = s = t3_status(self.folder, self.doba.read)
+        """Refreshes the choice and the state. Returns a line for the log."""
+        name = self.views.chosen(self.choice)
+        self.module = self.views.VIEWS[name][0]
+        self.state = s = t3_status(self.folder, self.day.read)
         if isinstance(s, str):
             return f"{name} | {s}"
-        return (f"{name} | T3 w toku {len(s.live)}, czeka {len(s.waiting)}, "
-                f"gotowe {len(s.ready)}")
+        return (f"{name} | T3 running {len(s.live)}, waiting {len(s.waiting)}, "
+                f"ready {len(s.ready)}")
 
     def frames(self, now):
         if isinstance(self.state, str):
-            text = "T3 nie odpowiada" if self.state == "T3 OFF" else "Brak danych z T3"
+            text = "T3 not responding" if self.state == "T3 OFF" else "No data from T3"
             return self.module.notice(text, now)
         return self.module.frames(self.state, now)
 
     def fields(self, now):
         self.feed.update(self.frames(now))
-        return self.doba.fields(self.feed.next())
+        return self.day.fields(self.feed.next())
 
 
 def run(args):
     if not WINDOWS and not sys.platform.startswith("linux"):
-        raise PanelError("Obsługiwane systemy to Windows i Linux.")
+        raise PanelError("Only Windows and Linux are supported.")
     if args.preview:
         start = cpu_times()
         time.sleep(0.5)
         m, _ = measure(start)
-        if args.widok:
-            view = View(args.widok, args.t3)
+        if args.view:
+            view = View(args.view, args.t3)
             print(view.check(), *view.frames(datetime.datetime.now().astimezone()), sep="\n")
             return
         labels = t3_fields(t3_status(args.t3), m, 0) if args.t3 else text_fields(args.status, m)
         tx = telemetry(datetime.datetime.now(), m, labels)
-        print("Tekst zegara | " + " | ".join(line[:15] for line in labels[1:]))
-        print(f"Podgląd bez użycia UART. {m}\n{len(tx)} B, CRC {tx[:4].hex(' ')}")
+        print("Clock text | " + " | ".join(line[:15] for line in labels[1:]))
+        print(f"Preview without the UART. {m}\n{len(tx)} B, CRC {tx[:4].hex(' ')}")
         return
     device = windows_target() if WINDOWS else linux_target()
     print(f"AYANEO AM02 | {device} | 115200 8N1", flush=True)
     if args.check:
-        print("Zgodny sprzęt. Port pozostał zamknięty.")
+        print("Compatible hardware. The port stayed closed.")
         return
     open_port = windows_serial if WINDOWS else linux_serial
     with open_port(device) as port:
         reply = identify(port)
-        print(f"Rozpoznano panel. Odpowiedź {len(reply)} B, CRC {reply[:4].hex(' ')}", flush=True)
+        print(f"Panel recognized. Reply {len(reply)} B, CRC {reply[:4].hex(' ')}", flush=True)
         if args.probe:
             return
         start = time.monotonic()
@@ -431,7 +431,7 @@ def run(args):
         wake_pending = args.wake
         next_check = 0
         status = None
-        view = View(args.widok, args.t3) if args.widok else None
+        view = View(args.view, args.t3) if args.view else None
         while True:
             time.sleep(0.55 if count == 0 else args.interval)
             m, last = measure(last)
@@ -456,7 +456,7 @@ def run(args):
                 failures += 1
                 if failures >= 2 or wake:
                     raise
-                print(f"{e} Powtarzam identyfikację.", file=sys.stderr, flush=True)
+                print(f"{e} Repeating identification.", file=sys.stderr, flush=True)
                 time.sleep(0.3)
                 identify(port)
                 continue
@@ -464,7 +464,7 @@ def run(args):
             count += 1
             lit = reply[28]
             if lit not in (0, 1):
-                raise PanelError("Nieznany stan podświetlenia.")
+                raise PanelError("Unknown backlight state.")
             if not args.quiet or lit != previous:
                 state = "ON" if lit else "OFF"
                 print(f"{now:%H:%M:%S} | panel {state} | CPU {m['cpu']:.1f}% | "
@@ -472,19 +472,19 @@ def run(args):
             if args.events:
                 action, value = struct.unpack_from("<II", reply, 20)
                 if action:
-                    print(f"Zdarzenie panelu {action}, wartość {value} (bez wykonywania).", flush=True)
+                    print(f"Panel event {action}, value {value} (not acted on).", flush=True)
             previous = lit
             if wake:
                 wake_pending = False
                 if lit != 1:
-                    raise PanelError("Brak potwierdzenia włączenia.")
+                    raise PanelError("The panel did not confirm waking up.")
             elif lit == 1:
                 wake_pending = False
             if args.wake and not args.run and not wake_pending:
-                print("Panel zgłasza stan ON.")
+                print("The panel reports ON.")
                 return
             if args.seconds and time.monotonic()-start >= args.seconds and not wake_pending:
-                print(f"Zakończono po {count} potwierdzonych ramkach.")
+                print(f"Finished after {count} acknowledged frames.")
                 return
 
 
@@ -492,36 +492,36 @@ def main():
     for channel in (sys.stdout, sys.stderr):
         if hasattr(channel, "reconfigure"):
             channel.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="Obsługa ekranu AYANEO AM02. Bez opcji tylko podgląd.")
+    parser = argparse.ArgumentParser(description="Drive the AYANEO AM02 screen. Without options, preview only.")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="sprawdź model i port bez otwierania")
-    mode.add_argument("--probe", action="store_true", help="wyślij tylko identyfikację")
-    mode.add_argument("--preview", action="store_true", help="odczytaj lokalne dane bez UART")
-    mode.add_argument("--run", action="store_true", help="aktualizuj ekran do Ctrl+C")
-    parser.add_argument("--wake", action="store_true", help="włącz wygaszony ekran jednorazowo")
-    parser.add_argument("--seconds", type=int, default=0, help="czas działania w sekundach, 0 = bez limitu")
-    parser.add_argument("--interval", type=float, default=1.0, help="przerwa między ramkami, 0.5–5 s")
+    mode.add_argument("--check", action="store_true", help="check the model and port without opening it")
+    mode.add_argument("--probe", action="store_true", help="send identification only")
+    mode.add_argument("--preview", action="store_true", help="read local data without the UART")
+    mode.add_argument("--run", action="store_true", help="update the screen until Ctrl+C")
+    parser.add_argument("--wake", action="store_true", help="wake a blank screen once")
+    parser.add_argument("--seconds", type=int, default=0, help="run time in seconds, 0 = no limit")
+    parser.add_argument("--interval", type=float, default=1.0, help="pause between frames, 0.5–5 s")
     display = parser.add_mutually_exclusive_group()
-    display.add_argument("--status", type=Path, help="plik z maksymalnie trzema liniami tekstu ASCII")
+    display.add_argument("--status", type=Path, help="file with up to three lines of ASCII text")
     display.add_argument("--t3", type=Path, metavar="USERDATA",
-                         help="stan T3 Code, CPU, RAM i czas pracy (katalog ~/.t3/userdata)")
-    parser.add_argument("--widok", type=Path, metavar="PLIK",
-                        help="z --t3: widok o nazwie z tego pliku, na wgranym układzie widoków")
-    parser.add_argument("--events", action="store_true", help="wypisuj zdarzenia panelu")
-    parser.add_argument("--quiet", action="store_true", help="tylko zmiany stanu i błędy")
+                         help="T3 Code status, CPU, RAM and uptime (the ~/.t3/userdata directory)")
+    parser.add_argument("--view", type=Path, metavar="FILE",
+                        help="with --t3: the view named in this file, needs the views layout on the panel")
+    parser.add_argument("--events", action="store_true", help="print panel events")
+    parser.add_argument("--quiet", action="store_true", help="only state changes and errors")
     args = parser.parse_args()
     if args.wake and (args.check or args.probe or args.preview):
-        parser.error("--wake można łączyć tylko z trybem --run")
-    if args.widok and not args.t3:
-        parser.error("--widok wymaga --t3")
+        parser.error("--wake can only be combined with --run")
+    if args.view and not args.t3:
+        parser.error("--view requires --t3")
     if not 0.5 <= args.interval <= 5 or args.seconds < 0 or (args.seconds and not args.run):
-        parser.error("Sprawdź zakres --interval lub --seconds i tryb --run.")
+        parser.error("Check the --interval or --seconds range and the --run mode.")
     if not (args.check or args.probe or args.run or args.wake):
         args.preview = True
     try:
         run(args)
     except KeyboardInterrupt:
-        print("\nZatrzymano.")
+        print("\nStopped.")
     except (PanelError, OSError, ValueError, KeyError) as e:
         print(f"AM02 | {e}", file=sys.stderr)
         return 1

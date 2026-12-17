@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AYANEO AM02 UI 3. Zmiana widoku zegara lub przywrócenie jego fabrycznego układu."""
+"""AYANEO AM02 UI 3. Switch the clock view or restore its stock layout."""
 
 import argparse
 import contextlib
@@ -18,23 +18,24 @@ import panel as a
 CLOCK = "ui/clock_page2.bin"
 FIRST = "ui/clock_page.bin"
 GIF = "images/xx/am02lab.gif"
-SPRITES = "images/xx/am02zmiana.png"
+SPRITES = "images/xx/am02shift.png"
 PREFIX = "/data/app/minipc-screen-launcher/assets/default/raw/"
 STOCK = "clock-stock.bin"
 MOD = "clock-gif.bin"
-WIDOKI = "clock-widoki.bin"
+VIEWS = "clock-views.bin"
 ART = "AM02-home-lab.gif"
-ZMIANA = "zmiana.png"
+SHIFT = "shift.png"
 HASH = {
     STOCK: "69c967b6da908d97884460da255e626a8833a3ab2112463f420eef61dc483ee7",
     MOD: "fca0d0be17db65d0f167f5c21368d05b5402e77968dbf45c90efab91049e5c9d",
-    WIDOKI: "89956925d1083e136bee404d54dbffd710cc4297eea42f0161cf04ad5a0f2890",
+    VIEWS: "3a02e2f7799467a00771ac8ddd33ef57b74c0f6bcef312a7ac4cf4d72b9a9212",
     ART: "d4351d474558b9ad1591f5723876ad39fca28a92a5edb786b761fdf0e4706cc5",
-    ZMIANA: "2cce53ecfab7da4ed8dc5d996253cad2e6b2934a014f48223cc89824c482bd6a",
+    SHIFT: "28a01dfb37dd9d71c32b0814d5dae477c32281775bb4afeb9f0ce668707144bf",
 }
 FIRST_CRC = 0x7EDA04AC
-# Wcześniejsze układy widoków: sam wykres, potem Doba z Sygnałem.
-OLD_VIEWS = (0x54B4EBF0, 0x51DDA9F5)
+# Earlier view layouts: the chart alone, the chart with the lamp, and all three
+# views with their first set of labels.
+OLD_VIEWS = (0x54B4EBF0, 0x51DDA9F5, 0x5EC58A36)
 BLOCK = 4096
 
 
@@ -46,7 +47,7 @@ def require(valid, reason):
 def asset(key):
     data = (BASE / key).read_bytes()
     require(
-        hashlib.sha256(data).hexdigest() == HASH[key], f"Inna zawartość pliku {key}."
+        hashlib.sha256(data).hexdigest() == HASH[key], f"Unexpected contents of {key}."
     )
     return data
 
@@ -55,15 +56,15 @@ def frame(op, key=None, size=0, crc=0, progress=0):
     b = bytearray(253)
     struct.pack_into("<BII", b, 4, op, size, crc)
     if op == 9:
-        require(0 < size <= BLOCK and 0 <= progress <= 100, "Niepoprawny blok.")
+        require(0 < size <= BLOCK and 0 <= progress <= 100, "Invalid block.")
         struct.pack_into("<f", b, 15, progress)
     elif op == 13:
-        require(key is None and size == crc == 0, "Restart nie ma parametrów.")
+        require(key is None and size == crc == 0, "Restart takes no parameters.")
     else:
         require(
             (op == 10 and key in (CLOCK, GIF, SPRITES, FIRST))
             or (op == 8 and key in (CLOCK, GIF, SPRITES)),
-            "Niedozwolony zasób.",
+            "Resource not allowed.",
         )
         name = (PREFIX + key).encode("ascii")
         b[15 : 15 + len(name)] = name
@@ -74,7 +75,7 @@ def frame(op, key=None, size=0, crc=0, progress=0):
 def request(port, tx):
     rx = a.validate(tx, port.transfer(tx))
     require(
-        rx[4:12] == struct.pack("<I", tx[4]) + tx[5:9], "Niezgodny parametr odpowiedzi."
+        rx[4:12] == struct.pack("<I", tx[4]) + tx[5:9], "Response parameter mismatch."
     )
     return rx
 
@@ -96,12 +97,12 @@ def check(port, key):
 
 def send(port, key, code):
     require(
-        (key == CLOCK and code in (STOCK, MOD, WIDOKI))
-        or (key, code) in ((GIF, ART), (SPRITES, ZMIANA)),
-        "Brak dozwolonej pary plików.",
+        (key == CLOCK and code in (STOCK, MOD, VIEWS))
+        or (key, code) in ((GIF, ART), (SPRITES, SHIFT)),
+        "Not an allowed pair of files.",
     )
     data = asset(code)
-    print("Wysyłam", code, flush=True)
+    print("Sending", code, flush=True)
     time.sleep(0.25)
     request(port, frame(8, key, size=len(data)))
     time.sleep(0.25)
@@ -115,22 +116,22 @@ def send(port, key, code):
             rx = port.transfer(part)
             require(
                 len(rx) == 29 and rx[4:12] == struct.pack("<II", 4, 0),
-                "Brak potwierdzenia bloku.",
+                "Block not acknowledged.",
             )
             if rx[:4] == struct.pack("<I", expected):
                 break
-            print("Panel odrzucił blok, ponawiam.", offset, flush=True)
+            print("The panel rejected a block, retrying.", offset, flush=True)
             time.sleep(0.4)
         else:
-            raise a.PanelError("Zbyt wiele błędów transmisji.")
+            raise a.PanelError("Too many transmission errors.")
         if offset // BLOCK % 8 == 7 or progress == 100:
             print(f"  {progress:.0f}%", flush=True)
         time.sleep(0.04)
-    require(check(port, key) == zlib.crc32(data), "Błędna suma pliku po zamknięciu.")
+    require(check(port, key) == zlib.crc32(data), "Wrong file checksum after closing.")
 
 
 def telemetry(mode, metrics):
-    require(mode in (0, 1), "Nieznany zegar.")
+    require(mode in (0, 1), "Unknown clock.")
     b = bytearray(
         a.telemetry(datetime.datetime.now(), metrics, ["HOME LAB", "NODE 01"])
     )
@@ -157,26 +158,26 @@ def show(port, mode, seconds=0):
         version = int.from_bytes(rx[16:20], "little")
         if frames == 0:
             print(
-                f"UI {version}   Podświetlenie {rx[28]}   Tryb {mode + 1}", flush=True
+                f"UI {version}   Backlight {rx[28]}   Mode {mode + 1}", flush=True
             )
-        require(version == 3, "Inna wersja UI. Przerywam.")
-        require(rx[28] == 1, "Dotknij wygaszonego panelu, by go obudzić.")
+        require(version == 3, "Different UI version. Stopping.")
+        require(rx[28] == 1, "The panel is off. Touch it to wake it.")
         frames += 1
-    print(f"Potwierdzenia telemetrii {frames}", flush=True)
+    print(f"Telemetry replies {frames}", flush=True)
 
 
 def restart_ui(port):
-    """Restartuje sam program graficzny panelu. Niczego nie zapisuje.
+    """Restarts only the panel's graphical program. Writes nothing.
 
-    Zapis pliku otwiera w nim stronę aktualizacji, czasem kilka razy. Zostają
-    po niej liczniki, które co sekundę otwierają statystyki, aż do restartu.
+    A file write opens its upgrade page, sometimes several times. That page leaves
+    timers behind which open the stats every second until a restart.
     """
-    print("Uruchamiam ponownie interfejs panelu.", flush=True)
+    print("Restarting the panel UI.", flush=True)
     time.sleep(0.28)
     try:
         request(port, frame(13))
     except a.PanelError:
-        pass  # Panel odpowiada dopiero po restarcie, często za późno.
+        pass  # The panel replies only after the restart, often too late.
     for attempt in range(5):
         time.sleep(2)
         try:
@@ -190,7 +191,7 @@ def restart_ui(port):
 def preflight(port):
     a.identify(port)
     require(
-        check(port, FIRST) == FIRST_CRC, "Pierwszy zegar nie odpowiada pakietowi UI 3."
+        check(port, FIRST) == FIRST_CRC, "The first clock does not match the UI 3 package."
     )
     clock = check(port, CLOCK)
     image = check(port, GIF)
@@ -198,12 +199,12 @@ def preflight(port):
 
 
 def run(port, action, seconds=0):
-    if action == "zegar":
+    if action == "clock":
         a.identify(port)
         show(port, 0, seconds)
         return
     clock, image = preflight(port)
-    if action == "stan":
+    if action == "status":
         check(port, SPRITES)
         return
     if action == "restart":
@@ -213,66 +214,66 @@ def run(port, action, seconds=0):
     if action == "gif":
         require(
             clock == zlib.crc32(asset(MOD)) and image == zlib.crc32(asset(ART)),
-            "Brak zweryfikowanej animacji.",
+            "No verified animation on the panel.",
         )
         show(port, 1, seconds)
         return
-    require(action in ("wgraj", "widoki", "przywroc"), "Nieznana operacja.")
+    require(action in ("install", "views", "restore"), "Unknown action.")
     show(port, 0)
-    if action == "przywroc":
+    if action == "restore":
         if clock == stock:
-            print("Zegar jest już fabryczny.")
+            print("The clock is already the stock one.")
             return
         require(
             clock
-            in (0, 0xEA24FCC7, *OLD_VIEWS, zlib.crc32(asset(WIDOKI)), *partial(WIDOKI)),
-            "Inny układ zegara. Nie nadpisuję go.",
+            in (0, 0xEA24FCC7, *OLD_VIEWS, zlib.crc32(asset(VIEWS)), *partial(VIEWS)),
+            "Unknown clock layout. Not overwriting it.",
         )
         replace_clock(port, STOCK)
         return
-    if action == "widoki":
-        views = zlib.crc32(asset(WIDOKI))
+    if action == "views":
+        views = zlib.crc32(asset(VIEWS))
         require(
-            clock in (stock, views, zlib.crc32(asset(MOD)), *OLD_VIEWS, *partial(WIDOKI)),
-            "Zegar różni się od znanych wersji.",
+            clock in (stock, views, zlib.crc32(asset(MOD)), *OLD_VIEWS, *partial(VIEWS)),
+            "The clock differs from the known versions.",
         )
-        # Najpierw obrazek. Stary układ go nie używa, więc przerwa nie szkodzi.
+        # The image goes first. The old layout does not use it, so an interruption is harmless.
         sprites = check(port, SPRITES)
-        if sprites != zlib.crc32(asset(ZMIANA)):
-            replace_image(port, SPRITES, ZMIANA, sprites)
+        if sprites != zlib.crc32(asset(SHIFT)):
+            replace_image(port, SPRITES, SHIFT, sprites)
         if clock == views:
-            print("Układ widoków jest już na panelu.")
+            print("The views layout is already on the panel.")
             return
-        replace_clock(port, WIDOKI)
+        replace_clock(port, VIEWS)
         return
     data = asset(ART)
     new = zlib.crc32(asset(MOD))
-    require(clock in (stock, new), "Zegar różni się od znanych wersji.")
+    require(clock in (stock, new), "The clock differs from the known versions.")
     if clock == new:
         require(
             image == zlib.crc32(data),
-            "Wróć do fabrycznego zegara przed ponowną instalacją.",
+            "Restore the stock clock before installing again.",
         )
-        print("Pliki już są na panelu.")
+        print("The files are already on the panel.")
         return
     if image != zlib.crc32(data):
         replace_image(port, GIF, ART, image)
     require(
         check(port, GIF) == zlib.crc32(data) and check(port, CLOCK) == stock,
-        "Niewłaściwe zasoby przed zmianą.",
+        "Unexpected resources before the change.",
     )
     replace_clock(port, MOD)
 
 
 def partial(code):
-    """Sumy układu przerwanego na granicy bloku."""
+    """Checksums of a file interrupted at a block boundary."""
     data = asset(code)
     return {zlib.crc32(data[:n]) for n in range(BLOCK, len(data), BLOCK)}
 
 
 def replace_image(port, key, code, current):
-    """Wysyła obrazek, jeśli na panelu go nie ma albo jest ucięty."""
-    require(current in (0, *partial(code)), "Obcy plik graficzny. Nie nadpisuję go.")
+    """Sends the image if the panel lacks it or holds a truncated copy."""
+    require(current in (0, *partial(code)), "Unknown image file. Not overwriting it.")
     try:
         send(port, key, code)
     finally:
@@ -284,12 +285,12 @@ def replace_clock(port, code):
     try:
         send(port, CLOCK, code)
     except (a.PanelError, OSError, KeyboardInterrupt):
-        # Upewnij się, że zegar nie został pusty ani ucięty.
+        # Make sure the clock was not left empty or truncated.
         time.sleep(2)
         a.identify(port)
         status = check(port, CLOCK)
         if status in (0, *partial(code)) and check(port, FIRST) == FIRST_CRC:
-            print("Odtwarzam oryginał po przerwanym zapisie.", flush=True)
+            print("Restoring the original after an interrupted write.", flush=True)
             send(port, CLOCK, STOCK)
         if status != zlib.crc32(asset(code)):
             raise
@@ -304,14 +305,14 @@ def connect():
         import ctypes
 
         state = ctypes.windll.kernel32.SetThreadExecutionState
-        require(state(0x80000001), "Nie można wstrzymać usypiania.")
+        require(state(0x80000001), "Cannot hold off sleep.")
         try:
             with a.windows_serial(a.windows_target()) as port:
                 yield port
         finally:
             state(0x80000000)
     else:
-        require(sys.platform.startswith("linux"), "Wymagany Windows lub Linux.")
+        require(sys.platform.startswith("linux"), "Windows or Linux required.")
         device = a.linux_target()
         a.check_port(device)
         with a.linux_serial(device) as port:
@@ -322,31 +323,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",
-        choices=["test", "stan", "gif", "zegar", "wgraj", "widoki", "przywroc", "restart"],
+        choices=["test", "status", "gif", "clock", "install", "views", "restore", "restart"],
         nargs="?",
         default="test",
     )
     parser.add_argument(
-        "--sekundy",
+        "--seconds",
         type=int,
         default=0,
-        help="Czas podawania statystyk dla gif lub zegar, maks. 3600",
+        help="How long to send metrics for gif or clock, up to 3600",
     )
     arg = parser.parse_args()
-    require(0 <= arg.sekundy <= 3600, "Czas poza zakresem.")
+    require(0 <= arg.seconds <= 3600, "Time out of range.")
     if arg.action == "test":
         for k in HASH:
             data = asset(k)
             print(f"{k}  {len(data)} B  CRC32 {zlib.crc32(data):08x}")
-        print("Pliki poprawne. Nie otwierano portu.")
+        print("Files are valid. No port was opened.")
         return
     with connect() as port:
-        run(port, arg.action, arg.sekundy)
+        run(port, arg.action, arg.seconds)
 
 
 if __name__ == "__main__":
     try:
         main()
     except (OSError, a.PanelError) as err:
-        print("Przerwano.", err, file=sys.stderr)
+        print("Stopped.", err, file=sys.stderr)
         sys.exit(1)

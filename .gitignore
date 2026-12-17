@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 .env
 .env.*
+/todo.md
 status.txt
 *.log
 *.jsonl
@@ -16,7 +17,7 @@ status.txt
 # The UI 3 clock layouts are data required for installation and recovery.
 !/AM02-GIF/clock-stock.bin
 !/AM02-GIF/clock-gif.bin
-!/AM02-GIF/clock-widoki.bin
+!/AM02-GIF/clock-views.bin
 work/
 .DS_Store
 Thumbs.db

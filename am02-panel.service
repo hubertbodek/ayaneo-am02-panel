@@ -1,5 +1,5 @@
 [Unit]
-Description=Wyświetlacz obudowy AYANEO AM02
+Description=AYANEO AM02 built-in display
 After=systemd-udev-trigger.service
 StartLimitIntervalSec=120
 StartLimitBurst=5
