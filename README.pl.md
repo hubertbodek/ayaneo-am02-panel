@@ -40,6 +40,7 @@ Po uruchomieniu Linuksa z pendrive’a otwórz terminal w katalogu z plikami. Py
 ```bash
 python3 -B test_am02.py
 python3 -B test_doba.py
+python3 -B test_widoki.py
 python3 -B am02.py --preview
 python3 -B am02.py --check
 ```
@@ -93,27 +94,44 @@ python3 -I -B am02.py --preview --t3 "$HOME/.t3/userdata"
 
 Przy różnych stanach pierwszeństwo ma RUN, potem WAIT i Q. Licznik obejmuje wszystkie projekty w tej instancji T3 i podagentów bez własnego wątku. Skrypt co około 3 sekundy sprawdza lokalne API na 127.0.0.1 i odczytuje liczniki z `statev2.sqlite` w trybie tylko do odczytu. Nie pobiera treści rozmów. Sprawdzone z T3 Code 0.1.16. Tryb `--t3` działa zamiennie z `--status`.
 
-### Widok Doba
+### Widoki Doba i Sygnał
 
-Wykres pracy agentów z ostatnich sześciu godzin. Słupek to zadanie, jego wysokość to czas pracy. Claude rysuje się nad osią, pozostali agenci pod nią. Na prawo od czerwonej kreski widać, kto pracuje i od kiedy. Czerwone pole oznacza agenta, który czeka na odpowiedź, zielone zadania skończone i jeszcze nieotwarte. Po 22:00, gdy nic nie działa, ekran przygasa. Na panel nie trafiają tytuły wątków ani nazwy projektów.
+* **doba** to wykres pracy agentów z ostatnich sześciu godzin. Słupek to zadanie, jego wysokość to czas pracy. Claude rysuje się nad osią, pozostali agenci pod nią. Na prawo od czerwonej kreski widać, kto pracuje i od kiedy. Czerwone pole oznacza agenta, który czeka na odpowiedź, zielone zadania skończone i jeszcze nieotwarte.
+* **sygnal** zamienia cały ekran w lampkę. Ciemny ekran oznacza, że agenci pracują albo nic się nie dzieje. Zielony oznacza zadania skończone i jeszcze nieotwarte. Pomarańczowy oznacza agenta, który czeka na odpowiedź, a ciemniejszy pasek wypełnia ekran w 15 minut.
 
-Widok wymaga UI 3 i jednorazowego wgrania układu drugiego zegara. Zapis jest trwały i zastępuje układ HOME LAB, jeśli był wgrany. Przeczytaj najpierw [opis zapisu i przywracania](AM02-GIF/START.md). Potem panel dostaje już tylko zwykłą telemetrię.
+Po 22:00, gdy nic nie działa, oba widoki przygasają. Na panel nie trafiają tytuły wątków ani nazwy projektów.
+
+Widoki wymagają UI 3 i jednorazowego wgrania układu drugiego zegara. Zapis jest trwały i zastępuje układ HOME LAB, jeśli był wgrany. Przeczytaj najpierw [opis zapisu i przywracania](AM02-GIF/START.md). Potem panel dostaje już tylko zwykłą telemetrię.
 
 ```bash
-python3 -I -B am02.py --preview --t3 "$HOME/.t3/userdata" --doba
+python3 -I -B widoki.py sygnal
+python3 -I -B am02.py --preview --t3 "$HOME/.t3/userdata" --widok "$HOME/.config/am02/widok"
 sudo systemctl stop "am02-t3@$USER.service"
 sudo python3 -I -B AM02-GIF/ekran.py stan
-sudo python3 -I -B AM02-GIF/ekran.py doba
+sudo python3 -I -B AM02-GIF/ekran.py widoki
 ```
 
-Usługa `am02-t3@.service` uruchamia widok Doba. Bez wgranego układu usuń z niej opcję `--doba`. Zostanie wtedy opisany wyżej napis na pierwszym zegarze. Do fabrycznego drugiego zegara wraca polecenie `ekran.py przywroc`.
+Po instalacji usługi widok zmienia polecenie `ekranik`. Nie wymaga uprawnień administratora ani restartu.
+
+```bash
+ekranik          # lista widoków, gwiazdka przy wybranym
+ekranik sygnal
+ekranik doba
+```
+
+Wybór zapisuje się w `~/.config/am02/widok`. Katalog musi istnieć przed startem usługi. Bez niego usługa pokazuje Dobę. Sposób dodania kolejnego widoku opisuje nagłówek [widoki.py](widoki.py).
+
+Usługa `am02-t3@.service` uruchamia te widoki. Bez wgranego układu usuń z niej opcję `--widok` wraz ze ścieżką. Zostanie wtedy opisany wyżej napis na pierwszym zegarze. Do fabrycznego drugiego zegara wraca polecenie `ekran.py przywroc`.
 
 ### Usługa
 
 Po sprawdzeniu portu według instrukcji poniżej wybierz jedną usługę dla UART. Wariant T3 zakłada katalog `/home/$USER/.t3/userdata`, grupę `uucp` i port `/dev/ttyS0`. Jeśli używasz już usługi `am02-panel`, wyłącz ją przed zmianą.
 
 ```bash
-sudo install -Dm644 -t /usr/local/lib/am02 am02.py doba.py
+mkdir -p "$HOME/.config/am02"
+sudo install -Dm644 -t /usr/local/lib/am02 am02.py doba.py sygnal.py
+sudo install -m755 -t /usr/local/lib/am02 widoki.py
+sudo ln -sf /usr/local/lib/am02/widoki.py /usr/local/bin/ekranik
 sudo install -m644 am02-t3@.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now "am02-t3@$USER.service"

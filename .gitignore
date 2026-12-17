@@ -16,7 +16,7 @@ status.txt
 # The UI 3 clock layouts are data required for installation and recovery.
 !/AM02-GIF/clock-stock.bin
 !/AM02-GIF/clock-gif.bin
-!/AM02-GIF/clock-doba.bin
+!/AM02-GIF/clock-widoki.bin
 work/
 .DS_Store
 Thumbs.db

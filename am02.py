@@ -29,7 +29,7 @@ def crc(frame):
 def telemetry(now, m, labels=(), wake=False, fields=None):
     """Pozycje od początku całej ramki. Pola bez pomiarów pozostają zerowe.
 
-    fields to ramka widoku Doba: (przesunięcie, bajty). Wybiera drugi zegar.
+    fields to ramka widoku z widoki.py: (przesunięcie, bajty). Wybiera drugi zegar.
     """
     b = bytearray(253)
     b[4] = 2
@@ -365,21 +365,36 @@ def t3_fields(status, m, elapsed):
     return ["HOMELAB", status, detail]
 
 
-def doba_module():
-    # Przy -I katalog skryptu nie trafia do sys.path.
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import doba
-    return doba
+class View:
+    """Wybrany widok T3. Stan czyta rzadko, ramki liczy co sekundę."""
 
+    def __init__(self, choice, folder):
+        # Przy -I katalog skryptu nie trafia do sys.path.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import doba
+        import widoki
+        self.doba, self.widoki = doba, widoki
+        self.choice, self.folder, self.feed = choice, folder, doba.Feed()
 
-def doba_frames(doba, folder, now):
-    """Napis do dziennika i ramki widoku Doba."""
-    state = t3_status(folder, doba.read)
-    if isinstance(state, str):
-        text = "T3 nie odpowiada" if state == "T3 OFF" else "Brak danych z T3"
-        return state, doba.notice(text, now)
-    return (f"T3 w toku {len(state.live)}, czeka {len(state.waiting)}, "
-            f"gotowe {len(state.ready)}"), doba.frames(state, now)
+    def check(self):
+        """Odświeża wybór i stan. Zwraca napis do dziennika."""
+        name = self.widoki.chosen(self.choice)
+        self.module = self.widoki.WIDOKI[name][0]
+        self.state = s = t3_status(self.folder, self.doba.read)
+        if isinstance(s, str):
+            return f"{name} | {s}"
+        return (f"{name} | T3 w toku {len(s.live)}, czeka {len(s.waiting)}, "
+                f"gotowe {len(s.ready)}")
+
+    def frames(self, now):
+        if isinstance(self.state, str):
+            text = "T3 nie odpowiada" if self.state == "T3 OFF" else "Brak danych z T3"
+            return self.module.notice(text, now)
+        return self.module.frames(self.state, now)
+
+    def fields(self, now):
+        self.feed.update(self.frames(now))
+        return self.doba.fields(self.feed.next())
 
 
 def run(args):
@@ -389,10 +404,9 @@ def run(args):
         start = cpu_times()
         time.sleep(0.5)
         m, _ = measure(start)
-        if args.doba:
-            doba = doba_module()
-            status, frames = doba_frames(doba, args.t3, datetime.datetime.now().astimezone())
-            print(status, *frames, sep="\n")
+        if args.widok:
+            view = View(args.widok, args.t3)
+            print(view.check(), *view.frames(datetime.datetime.now().astimezone()), sep="\n")
             return
         labels = t3_fields(t3_status(args.t3), m, 0) if args.t3 else text_fields(args.status, m)
         tx = telemetry(datetime.datetime.now(), m, labels)
@@ -417,8 +431,7 @@ def run(args):
         wake_pending = args.wake
         next_check = 0
         status = None
-        doba = doba_module() if args.doba else None
-        feed = doba.Feed() if doba else None
+        view = View(args.widok, args.t3) if args.widok else None
         while True:
             time.sleep(0.55 if count == 0 else args.interval)
             m, last = measure(last)
@@ -427,20 +440,16 @@ def run(args):
             if args.t3:
                 tick = time.monotonic()
                 if tick >= next_check:
-                    if doba:
-                        current, frames = doba_frames(doba, args.t3, now.astimezone())
-                        feed.update(frames)
-                    else:
-                        current = t3_status(args.t3)
+                    current = view.check() if view else t3_status(args.t3)
                     if status != current:
                         print(current, flush=True)
                     status = current
                     next_check = tick + 3
-                labels = () if doba else t3_fields(status, m, tick - start)
+                labels = () if view else t3_fields(status, m, tick - start)
             else:
                 labels = text_fields(args.status, m)
             tx = telemetry(now, m, labels, wake=wake,
-                           fields=doba.fields(feed.next()) if doba else None)
+                           fields=view.fields(now.astimezone()) if view else None)
             try:
                 reply = validate(tx, port.transfer(tx))
             except PanelError as e:
@@ -496,15 +505,15 @@ def main():
     display.add_argument("--status", type=Path, help="plik z maksymalnie trzema liniami tekstu ASCII")
     display.add_argument("--t3", type=Path, metavar="USERDATA",
                          help="stan T3 Code, CPU, RAM i czas pracy (katalog ~/.t3/userdata)")
-    parser.add_argument("--doba", action="store_true",
-                        help="z --t3: wykres pracy agentów na wgranym układzie Doba")
+    parser.add_argument("--widok", type=Path, metavar="PLIK",
+                        help="z --t3: widok o nazwie z tego pliku, na wgranym układzie widoków")
     parser.add_argument("--events", action="store_true", help="wypisuj zdarzenia panelu")
     parser.add_argument("--quiet", action="store_true", help="tylko zmiany stanu i błędy")
     args = parser.parse_args()
     if args.wake and (args.check or args.probe or args.preview):
         parser.error("--wake można łączyć tylko z trybem --run")
-    if args.doba and not args.t3:
-        parser.error("--doba wymaga --t3")
+    if args.widok and not args.t3:
+        parser.error("--widok wymaga --t3")
     if not 0.5 <= args.interval <= 5 or args.seconds < 0 or (args.seconds and not args.run):
         parser.error("Sprawdź zakres --interval lub --seconds i tryb --run.")
     if not (args.check or args.probe or args.run or args.wake):

@@ -134,33 +134,33 @@ class OfflineTests(unittest.TestCase):
         with self.assertRaises(app.a.PanelError):
             app.run(self.port, "wgraj")
 
-    def test_doba_install_and_restore(self):
-        doba = zlib.crc32(app.asset(app.DOBA))
-        for before in (0x758BBBB4, 0xEA24FCC7, *app.partial(app.DOBA)):
+    def test_views_install_and_restore(self):
+        views = zlib.crc32(app.asset(app.WIDOKI))
+        for before in (0x758BBBB4, 0xEA24FCC7, app.OLD_DOBA, *app.partial(app.WIDOKI)):
             with self.subTest(before=before):
                 port = WritablePanel(before)
-                app.run(port, "doba")
-                self.assertEqual(port.files[app.CLOCK], doba)
+                app.run(port, "widoki")
+                self.assertEqual(port.files[app.CLOCK], views)
                 self.assertEqual(port.restarts, 1)
                 app.run(port, "przywroc")
                 self.assertEqual(port.files[app.CLOCK], 0x758BBBB4)
                 self.assertEqual(port.restarts, 2)
-        port = WritablePanel(doba)
-        app.run(port, "doba")
+        port = WritablePanel(views)
+        app.run(port, "widoki")
         self.assertEqual(port.data, b"")
 
-    def test_doba_interrupted_restores_stock(self):
-        for cut in (0, 1):
+    def test_views_interrupted_restores_stock(self):
+        for cut in (0, 1, 2):
             with self.subTest(cut=cut):
                 port = WritablePanel(0xEA24FCC7, cut)
                 with self.assertRaises(app.a.PanelError):
-                    app.run(port, "doba")
+                    app.run(port, "widoki")
                 self.assertEqual(port.files[app.CLOCK], 0x758BBBB4)
                 self.assertEqual(port.restarts, 1)
 
-    def test_doba_refuses_unknown_clock(self):
+    def test_views_refuses_unknown_clock(self):
         with self.assertRaises(app.a.PanelError):
-            app.run(WritablePanel(123), "doba")
+            app.run(WritablePanel(123), "widoki")
 
     def test_unrelated_assets_blocked(self):
         for op, key in [(8, app.FIRST), (8, "other"), (10, "other")]:

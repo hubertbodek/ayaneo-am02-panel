@@ -99,4 +99,4 @@ Na tym egzemplarzu UI 2 nie odpowiedział na kontrolę pojedynczego zasobu. UI 3
 * Zestaw funkcji bibliotek odpowiada AWTK z około 1 listopada 2022. Układy mogą zawierać skrypty fscript w `on:window_open` i `on:timer`. Nie ma jeszcze `widget_get_child`. Zmienna `var` w gałęzi, która się nie wykonała, kończy się naruszeniem pamięci.
 * Font tekstowy to SourceHanSansCN. Spośród polskich znaków spodziewamy się w nim tylko ó i ń.
 
-Widok Doba korzysta z tych pól jako kanału danych. Ramki opisuje nagłówek [doba.py](doba.py), a rysuje je skrypt z [build-doba.py](AM02-GIF/badania/build-doba.py).
+Widoki Doba i Sygnał korzystają z tych pól jako kanału danych. Ramki opisują nagłówki [doba.py](doba.py) i [sygnal.py](sygnal.py), a rysuje je skrypt z [build-widoki.py](AM02-GIF/badania/build-widoki.py).

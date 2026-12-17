@@ -1,8 +1,9 @@
-"""Buduje AM02-GIF/clock-doba.bin z fabrycznego układu. Nie otwiera portu.
+"""Buduje AM02-GIF/clock-widoki.bin z fabrycznego układu. Nie otwiera portu.
 
 Układ wgrywa się raz. Dane przychodzą potem w zwykłej telemetrii: launcher
-składa z pięciu pól ukryty labText, a skrypt fscript rozkłada go na wykres.
-Format ramek opisuje doba.py w katalogu głównym repo.
+składa z pięciu pól ukryty labText, a skrypt fscript rozkłada go na ekran.
+Format ramek opisują doba.py i sygnal.py w katalogu głównym repo. Ramki S, P,
+A i B rysują wykres. Ramka L odsłania leżący na nim widok Sygnał.
 """
 
 import runpy
@@ -15,7 +16,7 @@ import doba
 
 AXIS, NOW = 254, 712
 FONT = "SourceHanSansCN_Regular"
-HEIGHTS = ",".join(map(str, doba.HEIGHTS))
+BOLD = "SourceHanSansCN_Bold1"
 
 # Firmware ma AWTK z listopada 2022. Nie zna widget_get_child, a "var" w gałęzi,
 # która się nie wykonała, wywraca cały silnik. Stąd nazwy i zmienne globalne.
@@ -36,13 +37,14 @@ for(i=0;i<%(hours)d;i=i+1){
  widget_set(w,'name','n'+str(i))
  widget_set(w,'style:normal:font_size',25)
  widget_set(w,'style:normal:font_name','%(font)s')
- w=widget_create('view','g',0,%(tick)d,2,6)
+ w=widget_create('view','g',-9,%(tick)d,2,6)
  widget_set(w,'name','t'+str(i))
 }
 global.dz=''
 global.dn=''
 global.da=''
 global.db=''
+global.dl=''
 start_timer(200)
 """
 
@@ -58,6 +60,7 @@ if(s!=global.dz){
  global.dz=s
  c=substr(s,0,1)
  p=substr(s,1,14)+substr(s,19,31)+substr(s,54,22)+substr(s,80,10)
+ if(len(s)!=91){widget_set('syg','visible',false)}
  if(len(s)!=91||c!=substr(s,90,1)){
   if(len(s)>12){
    widget_set('h1','text','')
@@ -65,6 +68,41 @@ if(s!=global.dz){
   }
   c=''
  }
+ if(c=='L'){
+  if(p!=global.dl){
+   global.dl=p
+   f=int(substr(p,0,1))
+   bg='#1b1d21'
+   fg='#ffffff'
+   if(f==1){
+    bg='#ff6b12'
+    fg='#140800'
+   }
+   if(f==2){
+    bg='#35c27a'
+    fg='#04160c'
+   }
+   if(f==3){
+    bg='#0d0e11'
+    fg='#d4d7dd'
+   }
+   if(f==4){
+    bg='#000000'
+    fg='#5c6068'
+   }
+   widget_set('syg','style:normal:bg_color',bg)
+   widget_set('pasek','w',int(substr(p,4,3)))
+   widget_set('duzy','style:normal:text_color',fg)
+   widget_set('duzy','style:normal:font_size',int(substr(p,1,3)))
+   widget_set('duzy','text',trim(substr(p,7,16)))
+   widget_set('lewy','style:normal:text_color',fg)
+   widget_set('lewy','text',replace(replace(trim(substr(p,23,40)),'{','ó'),'}','ń'))
+   widget_set('prawy','style:normal:text_color',fg)
+   widget_set('prawy','text',trim(substr(p,63,14)))
+  }
+  widget_set('syg','visible',true)
+ }
+ if(c=='S'||c=='P'||c=='A'||c=='B'){widget_set('syg','visible',false)}
  if(c=='S'){
   f=int(substr(p,0,1))
   n=f/4
@@ -197,7 +235,7 @@ def view(name, rect, color=None, **props):
     return node("view", name, rect, style, props)
 
 
-def label(name, rect, size, align="left", text="", color="#a0a4ac"):
+def label(name, rect, size, align="left", text="", color="#a0a4ac", font=FONT):
     return node(
         "label",
         name,
@@ -206,7 +244,7 @@ def label(name, rect, size, align="left", text="", color="#a0a4ac"):
             ["style:normal:font_size", str(size)],
             ["style:normal:text_align_h", align],
             ["style:normal:text_color", color],
-            ["style:normal:font_name", FONT],
+            ["style:normal:font_name", font],
             ["text", text],
         ],
     )
@@ -253,6 +291,15 @@ def build(stock, codec):
         label("p3", [752, 264, 190, 38], 27, color=light),
         label("p4", [752, 302, 190, 38], 27),
     ]
+    # Widoczny od startu, żeby przed pierwszą ramką nie mignął pusty wykres.
+    lamp = view("syg", [0, 0, 960, 400], "#101113")
+    lamp["children"] = [
+        view("pasek", [0, 0, 0, 400], "#e04c00"),
+        label("duzy", [42, -60, 910, 426], 100, font=BOLD),
+        label("lewy", [48, 306, 864, 64], 58, font=BOLD),
+        label("prawy", [612, 306, 300, 64], 58, "right", font=BOLD),
+    ]
+    screen["children"].append(lamp)
     out = codec["encode"](tree)
     if codec["decode"](out) != tree:
         raise ValueError("Układ zmienił się po zapisie.")
@@ -262,6 +309,6 @@ def build(stock, codec):
 if __name__ == "__main__":
     codec = runpy.run_path(str(HERE / "am02-inspect.py"))
     data = build((HERE.parent / "clock-stock.bin").read_bytes(), codec)
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "clock-doba.bin"
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "clock-widoki.bin"
     target.write_bytes(data)
     print(target, len(data), "B")

@@ -1,6 +1,6 @@
 """Widok Doba na AM02. Praca agentów T3 jako wykres ostatnich sześciu godzin.
 
-Panel ma wgrany układ AM02-GIF/clock-doba.bin i rysuje wszystko sam. Komputer
+Panel ma wgrany układ AM02-GIF/clock-widoki.bin i rysuje wszystko sam. Komputer
 wysyła tylko zwykłą telemetrię. Launcher składa pięć pól tekstowych w ukryty
 labText, a skrypt układu czyta z niego ramki po 79 bajtów:
 
@@ -10,6 +10,7 @@ labText, a skrypt układu czyta z niego ramki po 79 bajtów:
     P  tryb, cztery napisy po 17 znaków na prawo od kreski "teraz"
     A  pozycja pełnej godziny (2), godzina (2), słupki 0-72
     B  pozostałe słupki
+    L  widok Sygnał, opis w sygnal.py
 
 Powtórzony typ na końcu wykrywa odczyt w trakcie zapisu. Ramki krążą bez końca,
 więc zgubiona wraca po czterech sekundach. Przewód niesie tylko ASCII:

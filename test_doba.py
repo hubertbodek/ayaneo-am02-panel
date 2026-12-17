@@ -1,8 +1,7 @@
-"""Testy offline widoku Doba: odczyt bazy, ramki i zgodność z układem."""
+"""Testy offline widoku Doba: odczyt bazy i ramki."""
 import datetime
 import json
 from pathlib import Path
-import runpy
 import sqlite3
 import tempfile
 import unittest
@@ -10,7 +9,6 @@ import unittest
 import am02
 import doba
 
-HERE = Path(__file__).resolve().parent
 NOW = datetime.datetime(2026, 12, 17, 18, 42).astimezone()
 SCHEMA = """
 CREATE TABLE orchestration_v2_projection_runs(run_id, thread_id, ordinal, provider, status,
@@ -179,19 +177,6 @@ class Database(unittest.TestCase):
     def test_missing_table_is_an_sqlite_error(self):
         self.db.execute("DROP TABLE orchestration_v2_projection_threads")
         self.assertRaises(sqlite3.Error, doba.read, self.path, NOW)
-
-
-class Layout(unittest.TestCase):
-    def test_binary_matches_builder(self):
-        folder = HERE / "AM02-GIF"
-        module = runpy.run_path(str(folder / "badania/build-doba.py"))
-        codec = runpy.run_path(str(folder / "badania/am02-inspect.py"))
-        built = module["build"]((folder / "clock-stock.bin").read_bytes(), codec)
-        self.assertEqual(built, (folder / "clock-doba.bin").read_bytes())
-        code = module["script"](module["OPEN"]) + module["script"](module["TIMER"])
-        # Tego firmware panelu nie ma albo się na tym wywraca.
-        self.assertNotIn("widget_get_child", code)
-        self.assertNotRegex(code, r"\bvar\b")
 
 
 if __name__ == "__main__":

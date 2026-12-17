@@ -21,15 +21,16 @@ GIF = "images/xx/am02lab.gif"
 PREFIX = "/data/app/minipc-screen-launcher/assets/default/raw/"
 STOCK = "clock-stock.bin"
 MOD = "clock-gif.bin"
-DOBA = "clock-doba.bin"
+WIDOKI = "clock-widoki.bin"
 ART = "AM02-home-lab.gif"
 HASH = {
     STOCK: "69c967b6da908d97884460da255e626a8833a3ab2112463f420eef61dc483ee7",
     MOD: "fca0d0be17db65d0f167f5c21368d05b5402e77968dbf45c90efab91049e5c9d",
-    DOBA: "54f1875be5581ec527d1abde0fea2e54b67661eddff39a6a6c4235bd6e570027",
+    WIDOKI: "82e8fc34b497a2de336a052b1766f7d8cc53ee69d56c64fbc87db390ad2b01fc",
     ART: "d4351d474558b9ad1591f5723876ad39fca28a92a5edb786b761fdf0e4706cc5",
 }
 FIRST_CRC = 0x7EDA04AC
+OLD_DOBA = 0x54B4EBF0  # sam wykres, sprzed wspólnego układu widoków
 BLOCK = 4096
 
 
@@ -91,7 +92,7 @@ def check(port, key):
 
 def send(port, key, code):
     require(
-        (key == CLOCK and code in (STOCK, MOD, DOBA)) or (key == GIF and code == ART),
+        (key == CLOCK and code in (STOCK, MOD, WIDOKI)) or (key == GIF and code == ART),
         "Brak dozwolonej pary plików.",
     )
     data = asset(code)
@@ -210,27 +211,28 @@ def run(port, action, seconds=0):
         )
         show(port, 1, seconds)
         return
-    require(action in ("wgraj", "doba", "przywroc"), "Nieznana operacja.")
+    require(action in ("wgraj", "widoki", "przywroc"), "Nieznana operacja.")
     show(port, 0)
     if action == "przywroc":
         if clock == stock:
             print("Zegar jest już fabryczny.")
             return
         require(
-            clock in (0, 0xEA24FCC7, zlib.crc32(asset(DOBA)), *partial(DOBA)),
+            clock
+            in (0, 0xEA24FCC7, OLD_DOBA, zlib.crc32(asset(WIDOKI)), *partial(WIDOKI)),
             "Inny układ zegara. Nie nadpisuję go.",
         )
         replace_clock(port, STOCK)
         return
-    if action == "doba":
-        if clock == zlib.crc32(asset(DOBA)):
-            print("Układ Doba jest już na panelu.")
+    if action == "widoki":
+        if clock == zlib.crc32(asset(WIDOKI)):
+            print("Układ widoków jest już na panelu.")
             return
         require(
-            clock in (stock, zlib.crc32(asset(MOD)), *partial(DOBA)),
+            clock in (stock, zlib.crc32(asset(MOD)), OLD_DOBA, *partial(WIDOKI)),
             "Zegar różni się od znanych wersji.",
         )
-        replace_clock(port, DOBA)
+        replace_clock(port, WIDOKI)
         return
     data = asset(ART)
     new = zlib.crc32(asset(MOD))
@@ -305,7 +307,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",
-        choices=["test", "stan", "gif", "zegar", "wgraj", "doba", "przywroc", "restart"],
+        choices=["test", "stan", "gif", "zegar", "wgraj", "widoki", "przywroc", "restart"],
         nargs="?",
         default="test",
     )

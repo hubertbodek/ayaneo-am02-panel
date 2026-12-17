@@ -58,13 +58,13 @@ Ostatnie dwie komendy służą do wyboru widoku. Uruchom tę, której potrzebuje
 
 Przetestowano polecenia z jądrem z ISO Omarchy 4.6.1, w QEMU z minimalnym systemem w pamięci RAM i Pythonem 3.12.16 z Alpine. Symulowany odbiornik UI 3 korzystał z funkcji ARM producenta. Test obejmował komendy `test`, `stan`, `wgraj`, `gif`, `zegar`, `przywroc` i ponowne `stan`. W teście ponowiono celowo uszkodzony blok. Pozostaje sprawdzić bezpośredni dostęp do fizycznego portu po starcie komputera z pendrive'a.
 
-## Układ Doba
+## Układ widoków
 
-`python3 -I -B ekran.py doba` trwale wgrywa układ wykresu pracy agentów na miejsce drugiego zegara. Przyjmuje układ fabryczny, HOME LAB albo własny zapis przerwany na granicy bloku. Układ zajmuje dwa bloki. Po przerwanej transmisji program sam odtwarza układ fabryczny, o ile panel nadal odpowiada. `przywroc` cofa zmianę w każdej chwili. Po zapisie program restartuje interfejs panelu, który wraca na stronie statystyk. Przesuń wtedy palcem do zegara. Dane podaje `am02.py --t3 … --doba`.
+`python3 -I -B ekran.py widoki` trwale wgrywa na miejsce drugiego zegara układ z widokami Doba i Sygnał. Przyjmuje układ fabryczny, HOME LAB, wcześniejszy układ z samą Dobą albo własny zapis przerwany na granicy bloku. Układ zajmuje trzy bloki. Po przerwanej transmisji program sam odtwarza układ fabryczny, o ile panel nadal odpowiada. `przywroc` cofa zmianę w każdej chwili. Po zapisie program restartuje interfejs panelu, który wraca na stronie statystyk. Przesuń wtedy palcem do zegara. Dane podaje `am02.py --t3 … --widok PLIK`. Przełączanie widoków nie wymaga kolejnego zapisu.
 
 Jeśli statystyki same wysuwają się co sekundę, zatrzymaj usługę i uruchom `ekran.py restart`. Polecenie restartuje tylko interfejs panelu i niczego nie zapisuje. Opis błędu jest w [PROTOKOL.md](../PROTOKOL.md).
 
-Plik powstaje z `clock-stock.bin` poleceniem `python3 badania/build-doba.py`. Układ sprawdzono w czytniku ARM producenta i w silniku AWTK z listopada 2022 na PC. Właściciel potwierdził wygląd na fizycznym panelu 17 grudnia 2026.
+Plik powstaje z `clock-stock.bin` poleceniem `python3 badania/build-widoki.py`. Układ sprawdzono w czytniku ARM producenta i w silniku AWTK z listopada 2022 na PC. Właściciel potwierdził wygląd obu widoków na fizycznym panelu 17 grudnia 2026.
 
 ## Jak odczytać wynik sprawdzenia
 
@@ -73,10 +73,11 @@ Plik powstaje z `clock-stock.bin` poleceniem `python3 badania/build-doba.py`. Uk
 | Pierwszy zegar | `7eda04ac` |
 | Drugi zegar, fabryczny UI 3 | `758bbbb4` |
 | Drugi zegar z obsługą GIF-a | `ea24fcc7` |
-| Drugi zegar, widok Doba | `54b4ebf0` |
+| Drugi zegar, widoki Doba i Sygnał | `51dda9f5` |
+| Drugi zegar, wcześniejszy układ z samą Dobą | `54b4ebf0` |
 | AM02-home-lab.gif, na panelu am02lab.gif | `031829e3` |
 
-Pliki `clock-stock.bin`, `clock-gif.bin` i `clock-doba.bin` są danymi układu AWTK. Oryginał pochodzi z pakietu AYANEO UI 3. Układ z animacją zachowuje wszystkie etykiety oryginału, a na wierzchu umieszcza kontrolkę GIF. Narzędzia w tym katalogu nie aktualizują oprogramowania panelu. Nie dysponujemy kopią fabrycznego UI 2.
+Pliki `clock-stock.bin`, `clock-gif.bin` i `clock-widoki.bin` są danymi układu AWTK. Oryginał pochodzi z pakietu AYANEO UI 3. Układ z animacją zachowuje wszystkie etykiety oryginału, a na wierzchu umieszcza kontrolkę GIF. Narzędzia w tym katalogu nie aktualizują oprogramowania panelu. Nie dysponujemy kopią fabrycznego UI 2.
 
 ## Odtworzenie testów offline
 
