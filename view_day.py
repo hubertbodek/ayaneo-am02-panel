@@ -14,8 +14,10 @@ into a hidden labText, and the layout script reads 79-byte frames from it:
     Z  Shift view, described in view_shift.py
 
 The type repeated at the end detects a read in the middle of a write. Frames
-circulate forever, so a lost one returns after four seconds. The wire carries
-ASCII only.
+circulate forever, so a lost one returns after four seconds.
+
+The labels on the screen are in Polish. The wire carries ASCII only, so "{" stands
+for ó and "}" for ń. The panel font lacks the other Polish letters.
 """
 import collections
 import contextlib
@@ -107,15 +109,18 @@ def since(now):
     return utc(datetime.datetime.combine(day, datetime.time()).astimezone())
 
 
-def plural(n, noun):
-    return f"{n} {noun}{'' if n == 1 else 's'}"
+def plural(n, one, few, many):
+    """Polish has three plural forms: 1, 2-4 (but not 12-14) and the rest."""
+    if n == 1:
+        return f"{n} {one}"
+    return f"{n} {few if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else many}"
 
 
 def summary(runs, day, word):
     done = [r for r in runs if r.start.date() == day]
     minutes = round(sum((r.end - r.start).total_seconds() for r in done) / 60)
     work = f"{minutes} min" if minutes < 600 else f"{minutes // 60} h"
-    return f"{plural(len(done), 'task')} {word}, {work} of work"
+    return f"{word} {plural(len(done), 'zadanie', 'zadania', 'zada}')}, {work} pracy"
 
 
 def group(runs):
@@ -125,8 +130,8 @@ def group(runs):
     names = collections.Counter(r.agent for r in runs)
     who = ", ".join(a if n == 1 else f"{n} {a}" for a, n in names.most_common())
     if len(who) > 17:
-        who = f"{len(runs)} running"
-    return who, f"since {min(r.start for r in runs):%H:%M}"
+        who = f"{len(runs)} w toku"
+    return who, f"od {min(r.start for r in runs):%H:%M}"
 
 
 def slot_of(moment):
@@ -153,33 +158,35 @@ def frames(state, now):
     runs, live, waiting, ready, failed = state
     night = (now.hour >= 22 or now.hour < 7) and not live
     mode = 0
-    head = plural(len(live), "agent") + " running"
-    sub = summary(runs, now.date(), "today")
+    head = plural(len(live), "agent", "agenci", "agent{w") + " w toku"
+    sub = summary(runs, now.date(), "dzisiaj")
     claude = [r for r in live if r.agent == "Claude"]
     right = [*group(claude), *group([r for r in live if r.agent != "Claude"])]
     if night:
-        head = f"Quiet since {max(r.end for r in runs):%H:%M}" if runs else "Quiet"
+        head = f"Cisza od {max(r.end for r in runs):%H:%M}" if runs else "Cisza"
         day = now.date() - datetime.timedelta(days=now.hour < 7)
-        sub = (f"{len(ready)} to review" if ready
-               else summary(runs, day, "yesterday" if now.hour < 7 else "today"))
+        sub = (f"{len(ready)} do sprawdzenia" if ready
+               else summary(runs, day, "wczoraj" if now.hour < 7 else "dzisiaj"))
     elif waiting:
         mode, first = 1, waiting[0]
         minutes = int((now - first.start).total_seconds() // 60)
-        head = f"{first.agent} waiting" + (f" {minutes} min" if minutes else "")
-        sub = f"{len(waiting)} unanswered questions" if len(waiting) > 1 else "your turn"
+        head = f"{first.agent} czeka" + (f" {minutes} min" if minutes else "")
+        sub = f"{len(waiting)} pytania bez odpowiedzi" if len(waiting) > 1 else "na Tw{j ruch"
         others = live[:]
         for w in waiting:
             match = next((r for r in others if r.agent == w.agent), None)
             if match:
                 others.remove(match)
-        right = [f"{first.agent} waiting"[:17], f"since {first.start:%H:%M}", *rest(others)]
+        right = [f"{first.agent} czeka"[:17], f"od {first.start:%H:%M}", *rest(others)]
     elif ready:
         mode = 2
-        head = f"{len(ready)} to review"
-        sub = f"including {failed} failed" if failed else sub
-        right = [f"{len(ready)} ready", f"since {ready[0].end:%H:%M}", *rest(live)]
+        head = f"{len(ready)} do sprawdzenia"
+        sub = (f"w tym {plural(failed, 'nieudane', 'nieudane', 'nieudanych')}" if failed
+               else sub)
+        right = [plural(len(ready), "gotowe", "gotowe", "gotowych"),
+                 f"od {ready[0].end:%H:%M}", *rest(live)]
     elif not live:
-        head = "Nothing waiting"
+        head = "Nic nie czeka"
     chart = bars(runs, now)
     return [
         pack("S", f"{mode + 4 * night}{head[:30]:30}{sub[:46]:46}"),
@@ -190,7 +197,7 @@ def frames(state, now):
 
 
 def rest(live):
-    return (f"{len(live)} running", group(live)[1]) if live else ("", "")
+    return (f"{len(live)} w toku", group(live)[1]) if live else ("", "")
 
 
 def notice(text, now):

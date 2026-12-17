@@ -48,7 +48,7 @@ COATS = {
 CAST = tuple(HEADS)
 MOON = "..###... ....##.. .....##. .....##. .....##. #...###. ######.. ..###...".split()
 
-# Width and 14 rows of bits.
+# Width and 14 rows of bits. "}" is ń, as in the other views.
 GLYPHS = {
     "0": (7, "0 0 3c 7e 66 66 66 66 66 66 7e 3c 0 0"),
     "1": (4, "0 0 e e 6 6 6 6 6 6 6 6 0 0"),
@@ -67,19 +67,23 @@ GLYPHS = {
     "x": (8, "0 0 0 0 c6 ee 7c 38 7c ee c6 c6 0 0"),
     "C": (8, "0 0 7c fe e6 c0 c0 c0 c0 e6 fe 7c 0 0"),
     "a": (8, "0 0 0 0 7c fe 6 7e fe c6 fe 76 0 0"),
+    "c": (8, "0 0 0 0 7c fe c6 c0 c0 c6 fe 7c 0 0"),
     "d": (8, "0 0 6 6 7e fe c6 c6 c6 c6 fe 76 0 0"),
     "e": (8, "0 0 0 0 7c fe c6 fe fe c0 fe 7c 0 0"),
     "g": (8, "0 0 0 0 7e fe c6 c6 c6 fe 76 6 fe 7c"),
     "i": (3, "0 0 6 6 0 6 6 6 6 6 6 6 0 0"),
+    "j": (4, "0 0 6 6 0 6 6 6 6 6 6 6 e c"),
     "k": (7, "0 0 60 60 66 66 6c 78 6c 66 66 66 0 0"),
     "l": (3, "0 0 6 6 6 6 6 6 6 6 6 6 0 0"),
+    "n": (8, "0 0 0 0 dc fe c6 c6 c6 c6 c6 c6 0 0"),
     "o": (8, "0 0 0 0 7c fe c6 c6 c6 c6 fe 7c 0 0"),
-    "r": (7, "0 0 0 0 6c 7e 74 60 60 60 60 60 0 0"),
     "s": (7, "0 0 0 0 3c 7e 60 7c 3e 6 7e 3c 0 0"),
     "t": (6, "0 0 8 18 18 3e 3e 18 18 18 1e e 0 0"),
     "u": (8, "0 0 0 0 c6 c6 c6 c6 c6 c6 fe 76 0 0"),
     "w": (11, "0 0 0 0 666 666 666 666 666 76e 3fc 198 0 0"),
     "y": (7, "0 0 0 0 66 66 66 66 76 3e 1c 38 70 60"),
+    "z": (8, "0 0 0 0 fe fe e 1c 38 70 fe fe 0 0"),
+    "}": (8, "8 18 30 0 dc fe c6 c6 c6 c6 c6 c6 0 0"),
 }
 SPACE = 4
 LARGE = "0123456789:hm"     # only these characters also exist in the large size

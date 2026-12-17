@@ -98,6 +98,6 @@ On this unit UI 2 did not respond to a check of a single resource. UI 3 confirme
 * Command 13 without parameters runs `S99runOnUi stop` and `start`. It restarts only the graphical program and writes nothing. The reply arrives only after the scripts finish.
 * The set of library functions matches AWTK from around 1 November 2022. Layouts may contain fscript in `on:window_open` and `on:timer`. `widget_get_child` does not exist yet. A `var` in a branch that did not run ends in a memory violation.
 * The `bg_image` style accepts an image region, for example `file#xywh(0,400,184,184)`. A malformed region aborts the whole program. A region outside the image is merely skipped.
-* The text font is SourceHanSansCN. It is expected to lack many accented Latin letters, so the views send ASCII only.
+* The text font is SourceHanSansCN. Of the Polish letters it is expected to have only ó and ń. The views send ASCII only, with `{` for ó and `}` for ń.
 
 The Day, Signal and Shift views use these fields as a data channel. The headers of [view_day.py](view_day.py), [view_signal.py](view_signal.py) and [view_shift.py](view_shift.py) describe the frames, and the script from [build-views.py](AM02-GIF/research/build-views.py) draws them.

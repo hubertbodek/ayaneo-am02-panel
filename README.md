@@ -18,7 +18,7 @@ Run `python3 -I -B am02.py --preview --t3 "$HOME/.t3/userdata"` to preview witho
 * `signal` turns the whole screen into a lamp. Dark means agents are working or idle, green means finished threads you have not opened yet, orange means an agent waits for an answer.
 * `shift` is a pixel-art office. The fox is Claude, the frog is Codex, the owl is agy. Lamps show who works and for how long, finished threads pile up as paper, and an agent who waits for an answer walks up to the window and waves.
 
-All need UI 3 and a one-time, persistent install of a second clock layout and one image with `AM02-GIF/screen.py views`, which replaces the HOME LAB layout. The bundled `am02-t3@.service` uses these views. Remove `--view` from it if the layout is not installed. The owner confirmed all three on a physical AM02 with an earlier set of labels. The current English labels were checked in a simulator only. [View setup](SETUP.md#screen-views).
+All need UI 3 and a one-time, persistent install of a second clock layout and one image with `AM02-GIF/screen.py views`, which replaces the HOME LAB layout. The bundled `am02-t3@.service` uses these views. Remove `--view` from it if the layout is not installed. Their on-screen labels are in Polish. The owner confirmed all three on a physical AM02. [View setup](SETUP.md#screen-views).
 
 ## HOME LAB animation on UI 3
 

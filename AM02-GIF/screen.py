@@ -28,13 +28,13 @@ SHIFT = "shift.png"
 HASH = {
     STOCK: "69c967b6da908d97884460da255e626a8833a3ab2112463f420eef61dc483ee7",
     MOD: "fca0d0be17db65d0f167f5c21368d05b5402e77968dbf45c90efab91049e5c9d",
-    VIEWS: "3a02e2f7799467a00771ac8ddd33ef57b74c0f6bcef312a7ac4cf4d72b9a9212",
+    VIEWS: "452e3e85cdec7a99cd6662bd223ac89ba361e367ea510dbcb4d9f061fe20634c",
     ART: "d4351d474558b9ad1591f5723876ad39fca28a92a5edb786b761fdf0e4706cc5",
-    SHIFT: "28a01dfb37dd9d71c32b0814d5dae477c32281775bb4afeb9f0ce668707144bf",
+    SHIFT: "2cce53ecfab7da4ed8dc5d996253cad2e6b2934a014f48223cc89824c482bd6a",
 }
 FIRST_CRC = 0x7EDA04AC
 # Earlier view layouts: the chart alone, the chart with the lamp, and all three
-# views with their first set of labels.
+# views with other widget names. The last one draws the same frames as VIEWS.
 OLD_VIEWS = (0x54B4EBF0, 0x51DDA9F5, 0x5EC58A36)
 BLOCK = 4096
 

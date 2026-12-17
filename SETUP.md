@@ -100,7 +100,7 @@ When tasks are in different states, RUN comes first, then WAIT and Q. The count 
 * **signal** turns the whole screen into a lamp. A dark screen means agents are working or nothing is happening. Green means finished tasks that nobody has opened yet. Orange means an agent waits for an answer, and a darker bar fills the screen within 15 minutes.
 * **shift** is a pixel-art office. The fox is Claude, the frog is Codex, the owl is agy. A lit lamp and the time below the desk show who works and for how long. Finished, unopened tasks grow on the desk as a stack of pages. An agent that waits for an answer walks up to the window and waves. It is day or night outside, depending on the time of year.
 
-After 22:00, when nothing runs, the views dim. Thread titles and project names never reach the panel.
+After 22:00, when nothing runs, the views dim. Thread titles and project names never reach the panel. The labels on the screen are in Polish.
 
 The views need UI 3 and a one-time install of a second clock layout and the Shift view image. The write is persistent and replaces the HOME LAB layout if it was installed. Read the [description of the write and recovery](AM02-GIF/START.md) first. From then on the panel receives ordinary telemetry only. After an update that changes the layout, run `screen.py views` again before starting the service.
 

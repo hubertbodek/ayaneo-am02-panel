@@ -64,7 +64,7 @@ The commands were tested with the kernel from the Omarchy 4.6.1 ISO, in QEMU wit
 
 If the stats slide in by themselves every second, stop the service and run `screen.py restart`. It restarts only the panel interface and writes nothing. [PROTOCOL.md](../PROTOCOL.md) describes the bug.
 
-`python3 research/build-views.py` builds the layout from `clock-stock.bin`, and `python3 research/build-shift.py` builds `shift.png`. The letters in the image come from the Jersey 10 font under the [OFL license](research/OFL-Jersey.txt). The layout was checked in the vendor's ARM reader and in the November 2022 AWTK engine on a PC. On 17 December 2026 the owner confirmed the look of all three views on the physical panel with the previous set of labels. The current English labels have not been on a physical panel yet.
+`python3 research/build-views.py` builds the layout from `clock-stock.bin`, and `python3 research/build-shift.py` builds `shift.png`. The letters in the image come from the Jersey 10 font under the [OFL license](research/OFL-Jersey.txt). The layout was checked in the vendor's ARM reader and in the November 2022 AWTK engine on a PC. On 17 December 2026 the owner confirmed the look of all three views on the physical panel, using the layout `5ec58a36`. The current layout differs from it only in widget names and the image name, so a panel with `5ec58a36` works with this client without another write.
 
 ## Reading the check result
 
@@ -73,9 +73,9 @@ If the stats slide in by themselves every second, stop the service and run `scre
 | First clock | `7eda04ac` |
 | Second clock, stock UI 3 | `758bbbb4` |
 | Second clock with GIF support | `ea24fcc7` |
-| Second clock, three views | `ddd60f96` |
-| `images/xx/am02shift.png` | `11b17170` |
-| Second clock, earlier layout with three views | `5ec58a36` |
+| Second clock, three views | `18d959ab` |
+| `images/xx/am02shift.png` | `66584d78` |
+| Second clock, earlier layout with three views, still compatible | `5ec58a36` |
 | Second clock, earlier layout with Day and Signal | `51dda9f5` |
 | Second clock, earlier layout with Day only | `54b4ebf0` |
 | AM02-home-lab.gif, am02lab.gif on the panel | `031829e3` |

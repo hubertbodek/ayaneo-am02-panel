@@ -82,7 +82,9 @@ def frames(state, now):
         desks = [REST] * len(CAST)
         today = sum(r.start.date() == now.date() for r in runs)
         if today:
-            bottom = view_day.plural(today, "task") + " today"
+            bottom = "dzisiaj " + view_day.plural(today, "zadanie", "zadania", "zada}")
+            if len(bottom) > 17:
+                bottom = f"dzisiaj zada}} {today}"
     others = len(waiting) - 1
     return [view_day.pack("Z", "".join((
         str(int(night)), str(int(daylight(now))), str(seat(first.agent) + 1 if first else 0),

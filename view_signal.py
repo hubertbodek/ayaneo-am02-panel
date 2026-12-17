@@ -5,15 +5,15 @@ Everything fits in a single L frame (view_day.py describes the split into fields
     state, text size (3), waiting bar in px (3), text (16),
     bottom left (40), bottom right (14)
 
-States: 0 running, 1 question, 2 ready, 3 quiet, 4 night.
+States: 0 running, 1 question, 2 ready, 3 quiet, 4 night. The labels are in Polish.
 """
 import collections
 
 import view_day
 
 # Advance widths in SourceHanSansCN_Bold1, in thousandths of an em.
-WIDTHS = dict(zip("ADEGHIMNRTUWY: ", (641, 714, 615, 717, 757, 330, 853, 749, 682, 625, 748,
-                                      915, 580, 325, 227)), **dict.fromkeys("0123456789", 590))
+WIDTHS = dict(zip("ACEGHIKMNOTUWZ: ", (641, 656, 615, 717, 757, 330, 686, 853, 749, 770, 625,
+                                       748, 915, 613, 325, 227)), **dict.fromkeys("0123456789", 590))
 ROOM = 868          # px for the large text
 LINE = 1.448        # font line height in ems, AWTK derives the size from it
 LARGEST = 420
@@ -36,8 +36,8 @@ def lasted(since, now):
 def waited(seconds):
     minutes = seconds // 60
     if not minutes:
-        return "WAITING"
-    return f"WAITING {minutes} MIN" if minutes < 100 else f"WAITING {minutes // 60} H"
+        return "CZEKA"
+    return f"CZEKA {minutes} MIN" if minutes < 100 else f"CZEKA {minutes // 60} H"
 
 
 def lamp(mode, big, left, right="", bar=0):
@@ -47,9 +47,9 @@ def lamp(mode, big, left, right="", bar=0):
 def frames(state, now):
     runs, live, waiting, ready, failed = state
     clock = f"{now:%H:%M}"
-    busy = f", {len(live)} running" if live else ""
+    busy = f", w toku {len(live)}" if live else ""
     if (now.hour >= 22 or now.hour < 7) and not live:
-        return lamp(4, clock, f"{len(ready)} to review" if ready else "Quiet")
+        return lamp(4, clock, f"{len(ready)} do sprawdzenia" if ready else "Cisza")
     if waiting:
         seconds = max(0, int((now - waiting[0].start).total_seconds()))
         names = collections.Counter(r.agent for r in waiting)
@@ -57,17 +57,17 @@ def frames(state, now):
         others = len(live) - len(waiting)
         # Steps of 16 px, so the panel does not redraw the whole screen every second.
         bar = min(960, seconds * 960 // FULL // 16 * 16)
-        return lamp(1, waited(seconds), who + (f", {others} running" if others > 0 else ""),
+        return lamp(1, waited(seconds), who + (f", w toku {others}" if others > 0 else ""),
                     clock, bar)
     if ready:
-        left = f"including {failed} failed" if failed else f"Waiting {lasted(ready[0].end, now)}"
-        return lamp(2, f"READY {len(ready)}", left + busy, clock)
+        left = f"w tym {failed} nieudane" if failed else f"Czeka {lasted(ready[0].end, now)}"
+        return lamp(2, f"GOTOWE {len(ready)}", left + busy, clock)
     if live:
         first = min(live, key=lambda r: r.start)
-        return lamp(0, f"RUNNING {len(live)}", f"{first.agent} {lasted(first.start, now)}", clock)
+        return lamp(0, f"W TOKU {len(live)}", f"{first.agent} {lasted(first.start, now)}", clock)
     today = sum(r.start.date() == now.date() for r in runs)
-    return lamp(3, clock, "Nothing waiting" + (
-        f", {view_day.plural(today, 'task')} today" if today else ""))
+    return lamp(3, clock, "Nic nie czeka" + (
+        ", dzisiaj " + view_day.plural(today, "zadanie", "zadania", "zada}") if today else ""))
 
 
 def notice(text, now):

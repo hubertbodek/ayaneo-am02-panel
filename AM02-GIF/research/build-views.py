@@ -147,7 +147,7 @@ if(s!=global.dz){
    widget_set('sigbig','style:normal:font_size',int(substr(p,1,3)))
    widget_set('sigbig','text',trim(substr(p,7,16)))
    widget_set('sigleft','style:normal:text_color',fg)
-   widget_set('sigleft','text',trim(substr(p,23,40)))
+   widget_set('sigleft','text',replace(replace(trim(substr(p,23,40)),'{','ó'),'}','ń'))
    widget_set('sigright','style:normal:text_color',fg)
    widget_set('sigright','text',trim(substr(p,63,14)))
   }
@@ -181,12 +181,12 @@ if(s!=global.dz){
    q=substr(p,9,5)+'     '
    if(a>0){q='     '+substr(p,9,5)}
    q=q+substr(p,14,2)
-   if(substr(p,14,1)==' '){q=q+'      '}else{q=q+'ready '}
+   if(substr(p,14,1)==' '){q=q+'      '}else{q=q+'gotowe'}
    q=q+substr(p,16,60)
    if(a==0){q=q+'            '}
-   if(a==1){q=q+'Claude waits'}
-   if(a==2){q=q+'Codex waits '}
-   if(a==3){q=q+'agy waits   '}
+   if(a==1){q=q+'Claude czeka'}
+   if(a==2){q=q+'Codex czeka '}
+   if(a==3){q=q+'agy czeka   '}
    for(g=0;g<%(groups)d;g=g+1){
     r=substr('%(places)s',g*11,11)
     o=int(substr(r,0,2))
@@ -273,8 +273,8 @@ if(s!=global.dz){
   }
   if(f==1){fg=re}
   widget_set('h1','style:normal:text_color',fg)
-  widget_set('h1','text',trim(substr(p,1,30)))
-  widget_set('h2','text',trim(substr(p,31,46)))
+  widget_set('h1','text',replace(replace(trim(substr(p,1,30)),'{','ó'),'}','ń'))
+  widget_set('h2','text',replace(replace(trim(substr(p,31,46)),'{','ó'),'}','ń'))
  }
  if(c=='P'){
   f=int(substr(p,0,1))
@@ -399,7 +399,7 @@ PLACES = (
     (0, 5, 520, 14, "large"),       # clock
     (5, 5, 112, -4, "wall"),        # clock while someone waits
     (10, 2, 112, 200, "large"),     # how many are ready
-    (12, 6, 112, 270, "wall"),      # the word "ready"
+    (12, 6, 112, 270, "wall"),      # the word for "ready"
     (18, 7, 112, 346, "gold"),
     (25, 9, 336, 346, "floor"),     # desk captions
     (34, 9, 520, 346, "floor"),

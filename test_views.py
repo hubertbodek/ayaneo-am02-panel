@@ -31,24 +31,24 @@ class Signal(unittest.TestCase):
     def test_states(self):
         busy = [live(start=24.4), live("Codex", 12)]
         for values, expected in [
-            (dict(live=busy), (0, "RUNNING 2", "Claude 24:24", "18:42")),
+            (dict(live=busy), (0, "W TOKU 2", "Claude 24:24", "18:42")),
             (dict(live=busy, waiting=[live("Codex", 4)]),
-             (1, "WAITING 4 MIN", "Codex, 1 running", "18:42")),
+             (1, "CZEKA 4 MIN", "Codex, w toku 1", "18:42")),
             (dict(live=busy, waiting=busy, ready=[run(start=9)]),
-             (1, "WAITING 24 MIN", "Claude, Codex", "18:42")),
+             (1, "CZEKA 24 MIN", "Claude, Codex", "18:42")),
             (dict(live=busy, ready=[run(start=72, minutes=0)] * 3),
-             (2, "READY 3", "Waiting 1 h 12 min, 2 running", "18:42")),
-            (dict(ready=[run(start=5)], failed=1), (2, "READY 1", "including 1 failed", "18:42")),
-            (dict(runs=[run()] * 5), (3, "18:42", "Nothing waiting, 5 tasks today", "")),
-            ({}, (3, "18:42", "Nothing waiting", "")),
+             (2, "GOTOWE 3", "Czeka 1 h 12 min, w toku 2", "18:42")),
+            (dict(ready=[run(start=5)], failed=1), (2, "GOTOWE 1", "w tym 1 nieudane", "18:42")),
+            (dict(runs=[run()] * 5), (3, "18:42", "Nic nie czeka, dzisiaj 5 zada}", "")),
+            ({}, (3, "18:42", "Nic nie czeka", "")),
         ]:
             with self.subTest(expected=expected):
                 self.assertEqual(show(**values)[0], expected)
 
     def test_night(self):
         night = NOW.replace(hour=2, minute=14)
-        self.assertEqual(show(night)[0], (4, "02:14", "Quiet", ""))
-        self.assertEqual(show(night, ready=[run()])[0][2], "1 to review")
+        self.assertEqual(show(night)[0], (4, "02:14", "Cisza", ""))
+        self.assertEqual(show(night, ready=[run()])[0][2], "1 do sprawdzenia")
         self.assertEqual(show(night, live=[view_day.Run("Claude", night, None)])[0][0], 0)
 
     def test_every_waiting_time_fits(self):
@@ -64,7 +64,7 @@ class Signal(unittest.TestCase):
 
     def test_notice(self):
         for name, (module, _) in views.VIEWS.items():
-            for text in ("T3 not responding", "No data from T3"):
+            for text in ("T3 nie odpowiada", "Brak danych z T3"):
                 with self.subTest(name=name):
                     self.assertIn(text, "".join(module.notice(text, NOW)))
 
@@ -92,7 +92,7 @@ class Shift(unittest.TestCase):
             (dict(live=busy, waiting=[live("Codex", 65), live(start=1)]), "002131000",
              "18:42||||1x||1h 5m|+1|"),
             (dict(ready=ready), "000111601", "18:42|10|1h 12m||||||"),
-            (dict(runs=[run()] * 5), "000444000", "18:42||||||||5 tasks today"),
+            (dict(runs=[run()] * 5), "000444000", "18:42||||||||dzisiaj 5 zada}"),
             (dict(live=[live("other", 2)]), "000110000", "18:42|||||2:00|||"),
         ]:
             with self.subTest(texts=texts):
@@ -136,8 +136,8 @@ class Shift(unittest.TestCase):
         for count in (*range(1, 130), 999):
             text = scene(runs=[run(start=0)] * count)[1][-1]
             self.assertLessEqual(width(text), 560)
-            self.assertRegex(text, rf"^{count} tasks? today$")
-        for name in ("Claude waits", "Codex waits", "agy waits", "ready"):
+            self.assertRegex(text, rf"^dzisiaj ({count} zada(nie|nia|}})|zada}} {count})$")
+        for name in ("Claude czeka", "Codex czeka", "agy czeka", "gotowe"):
             self.assertLessEqual(width(name), 272)
         # Large letters cover only digits and times.
         self.assertLessEqual(set("0123456789:hm"), set(art["LARGE"]))
@@ -176,7 +176,7 @@ class Choice(unittest.TestCase):
             self.assertEqual(next(iter(view.fields(NOW)))[1][:1], b"S")
         with patch.object(am02, "t3_status", return_value="T3 OFF"):
             self.assertEqual(view.check(), "day | T3 OFF")
-            self.assertIn("T3 not responding", view.frames(NOW)[0])
+            self.assertIn("T3 nie odpowiada", view.frames(NOW)[0])
 
 
 class Layout(unittest.TestCase):

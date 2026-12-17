@@ -68,31 +68,31 @@ class Frames(unittest.TestCase):
     def test_working(self):
         v = self.show(live=[live(start=24), live("Codex", 12), live(start=6), live("agy", 2)],
                       runs=[run(start=60, minutes=10)])
-        self.assertEqual(v["head"], "4 agents running")
-        self.assertEqual(v["sub"], "1 task today, 10 min of work")
-        self.assertEqual(v["right"], ["2 Claude", "since 18:18", "Codex, agy", "since 18:30"])
-        self.assertEqual(self.show(live=[live()])["head"], "1 agent running")
+        self.assertEqual(v["head"], "4 agenci w toku")
+        self.assertEqual(v["sub"], "dzisiaj 1 zadanie, 10 min pracy")
+        self.assertEqual(v["right"], ["2 Claude", "od 18:18", "Codex, agy", "od 18:30"])
+        self.assertEqual(self.show(live=[live()] * 5)["head"], "5 agent{w w toku")
 
     def test_waiting_beats_ready(self):
         v = self.show(live=[live(start=24), live("Codex", 12)], waiting=[live(start=4)],
                       ready=[run(start=9)])
-        self.assertEqual((v["mode"], v["head"]), (1, "Claude waiting 4 min"))
-        self.assertEqual(v["right"], ["Claude waiting", "since 18:38", "1 running", "since 18:30"])
+        self.assertEqual((v["mode"], v["head"]), (1, "Claude czeka 4 min"))
+        self.assertEqual(v["right"], ["Claude czeka", "od 18:38", "1 w toku", "od 18:30"])
 
     def test_ready(self):
         v = self.show(ready=[run(start=12, minutes=0)] * 3, failed=1)
         self.assertEqual((v["mode"], v["head"], v["sub"]),
-                         (2, "3 to review", "including 1 failed"))
-        self.assertEqual(v["right"], ["3 ready", "since 18:30", "", ""])
+                         (2, "3 do sprawdzenia", "w tym 1 nieudane"))
+        self.assertEqual(v["right"], ["3 gotowe", "od 18:30", "", ""])
 
     def test_quiet_and_night(self):
-        self.assertEqual(self.show()["head"], "Nothing waiting")
+        self.assertEqual(self.show()["head"], "Nic nie czeka")
         night = NOW.replace(hour=2, minute=14)
         yesterday = [view_day.Run("Codex", night - datetime.timedelta(hours=5),
                               night - datetime.timedelta(hours=4))]
         v = self.show(now=night, runs=yesterday)
         self.assertEqual((v["mode"], v["head"], v["sub"]),
-                         (4, "Quiet since 22:14", "1 task yesterday, 60 min of work"))
+                         (4, "Cisza od 22:14", "wczoraj 1 zadanie, 60 min pracy"))
         self.assertEqual(self.show(now=night, live=[live()])["mode"], 0)
 
     def test_bars(self):
@@ -108,10 +108,10 @@ class Frames(unittest.TestCase):
     def test_wire_is_plain_ascii(self):
         self.assertEqual((len(view_day.ALPHABET), len(set(view_day.ALPHABET))), (81, 81))
         self.assertFalse(set(view_day.ALPHABET) & set(" \"'%\\`"))
-        self.assertRaises(UnicodeEncodeError, list, view_day.fields(view_day.pack("S", "é")))
+        self.assertRaises(UnicodeEncodeError, list, view_day.fields(view_day.pack("S", "ą")))
         for frame in view_day.frames(state(live=[live("x" * 40)] * 12), NOW):
             self.assertEqual(len(frame), 79)
-        for frame in view_day.notice("T3 not responding", NOW):
+        for frame in view_day.notice("T3 nie odpowiada", NOW):
             parse(frame)
 
     def test_telemetry_keeps_metrics_and_selects_second_clock(self):

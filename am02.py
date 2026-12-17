@@ -388,7 +388,7 @@ class View:
 
     def frames(self, now):
         if isinstance(self.state, str):
-            text = "T3 not responding" if self.state == "T3 OFF" else "No data from T3"
+            text = "T3 nie odpowiada" if self.state == "T3 OFF" else "Brak danych z T3"
             return self.module.notice(text, now)
         return self.module.frames(self.state, now)
 
