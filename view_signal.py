@@ -1,27 +1,27 @@
-"""Widok Sygnał na AM02. Cały ekran jest jedną lampką: podejść czy nie.
+"""Signal view for the AM02. The whole screen is one lamp: walk over or not.
 
-Wszystko mieści się w jednej ramce typu L (podział na pola opisuje doba.py):
+Everything fits in a single L frame (view_day.py describes the split into fields):
 
-    stan, rozmiar napisu (3), pasek czekania w px (3), napis (16),
-    dół z lewej (40), dół z prawej (14)
+    state, text size (3), waiting bar in px (3), text (16),
+    bottom left (40), bottom right (14)
 
-Stany: 0 praca, 1 pytanie, 2 gotowe, 3 cisza, 4 noc.
+States: 0 running, 1 question, 2 ready, 3 quiet, 4 night. The labels are in Polish.
 """
 import collections
 
-import doba
+import view_day
 
-# Szerokość znaków SourceHanSansCN_Bold1 w tysięcznych firetu.
+# Advance widths in SourceHanSansCN_Bold1, in thousandths of an em.
 WIDTHS = dict(zip("ACEGHIKMNOTUWZ: ", (641, 656, 615, 717, 757, 330, 686, 853, 749, 770, 625,
                                        748, 915, 613, 325, 227)), **dict.fromkeys("0123456789", 590))
-ROOM = 868          # px na duży napis
-LINE = 1.448        # wysokość wiersza fontu w firetach, AWTK liczy rozmiar od niej
+ROOM = 868          # px for the large text
+LINE = 1.448        # font line height in ems, AWTK derives the size from it
 LARGEST = 420
-FULL = 15 * 60      # po tylu sekundach czekania pasek wypełnia ekran
+FULL = 15 * 60      # seconds of waiting after which the bar fills the screen
 
 
 def size(text):
-    """Największy rozmiar, przy którym napis mieści się w wierszu."""
+    """Largest size at which the text fits on one line."""
     ems = sum(WIDTHS[c] for c in text) / 1000
     return min(LARGEST, int(ROOM * LINE / ems))
 
@@ -41,7 +41,7 @@ def waited(seconds):
 
 
 def lamp(mode, big, left, right="", bar=0):
-    return [doba.pack("L", f"{mode}{size(big):03}{bar:03}{big:16}{left[:40]:40}{right[:14]}")]
+    return [view_day.pack("L", f"{mode}{size(big):03}{bar:03}{big:16}{left[:40]:40}{right[:14]}")]
 
 
 def frames(state, now):
@@ -55,7 +55,7 @@ def frames(state, now):
         names = collections.Counter(r.agent for r in waiting)
         who = ", ".join(a if n == 1 else f"{n} {a}" for a, n in names.most_common())
         others = len(live) - len(waiting)
-        # Skok co 16 px, żeby panel nie rysował całego ekranu co sekundę.
+        # Steps of 16 px, so the panel does not redraw the whole screen every second.
         bar = min(960, seconds * 960 // FULL // 16 * 16)
         return lamp(1, waited(seconds), who + (f", w toku {others}" if others > 0 else ""),
                     clock, bar)
@@ -67,7 +67,7 @@ def frames(state, now):
         return lamp(0, f"W TOKU {len(live)}", f"{first.agent} {lasted(first.start, now)}", clock)
     today = sum(r.start.date() == now.date() for r in runs)
     return lamp(3, clock, "Nic nie czeka" + (
-        ", dzisiaj " + doba.plural(today, "zadanie", "zadania", "zada}") if today else ""))
+        ", dzisiaj " + view_day.plural(today, "zadanie", "zadania", "zada}") if today else ""))
 
 
 def notice(text, now):

@@ -1,4 +1,4 @@
-"""Testy offline protokołu AM02, bez dostępu do UART."""
+"""Offline tests of the AM02 protocol, without UART access."""
 import datetime
 import json
 from pathlib import Path

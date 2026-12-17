@@ -1,4 +1,4 @@
-"""Testy offline: widoki Sygnał i Zmiana, wybór widoku i zgodność układu z plikiem źródłowym."""
+"""Offline tests: Signal and Shift views, view choice, and layout files matching their builders."""
 import contextlib
 import datetime
 import io
@@ -10,24 +10,24 @@ import zlib
 from unittest.mock import patch
 
 import am02
-import doba
-import sygnal
-from test_doba import NOW, ago, live, parse, run, state
-import widoki
-import zmiana
+from test_view_day import NOW, ago, live, parse, run, state
+import view_day
+import view_shift
+import view_signal
+import views
 
 HERE = Path(__file__).resolve().parent
 
 
 def show(now=NOW, **values):
-    """Pola ramki L odczytane tak, jak robi to skrypt układu."""
-    frame, = sygnal.frames(state(**values), now)
+    """Fields of the L frame, read the way the layout script does it."""
+    frame, = view_signal.frames(state(**values), now)
     kind, p = parse(frame)
     assert kind == "L" and len(frame) == 79
     return (int(p[0]), p[7:23].strip(), p[23:63].strip(), p[63:].strip()), int(p[4:7]), int(p[1:4])
 
 
-class Sygnal(unittest.TestCase):
+class Signal(unittest.TestCase):
     def test_states(self):
         busy = [live(start=24.4), live("Codex", 12)]
         for values, expected in [
@@ -49,51 +49,51 @@ class Sygnal(unittest.TestCase):
         night = NOW.replace(hour=2, minute=14)
         self.assertEqual(show(night)[0], (4, "02:14", "Cisza", ""))
         self.assertEqual(show(night, ready=[run()])[0][2], "1 do sprawdzenia")
-        self.assertEqual(show(night, live=[doba.Run("Claude", night, None)])[0][0], 0)
+        self.assertEqual(show(night, live=[view_day.Run("Claude", night, None)])[0][0], 0)
 
     def test_every_waiting_time_fits(self):
         bars = []
         for minutes in range(0, 24 * 60, 5):
             since = live(start=minutes)
             (mode, big, *_), bar, size = show(live=[since], waiting=[since])
-            width = sum(sygnal.WIDTHS[c] for c in big) / 1000 * size / sygnal.LINE
-            self.assertLessEqual(width, sygnal.ROOM)
+            width = sum(view_signal.WIDTHS[c] for c in big) / 1000 * size / view_signal.LINE
+            self.assertLessEqual(width, view_signal.ROOM)
             self.assertEqual((mode, bar % 16), (1, 0))
             bars.append(bar)
         self.assertEqual((bars[0], bars[1], bars[3], max(bars)), (0, 320, 960, 960))
 
     def test_notice(self):
-        for name, (module, _) in widoki.WIDOKI.items():
+        for name, (module, _) in views.VIEWS.items():
             for text in ("T3 nie odpowiada", "Brak danych z T3"):
                 with self.subTest(name=name):
                     self.assertIn(text, "".join(module.notice(text, NOW)))
 
 
 def scene(now=NOW, **values):
-    """Pola ramki Z: cyfry stanu i napisy."""
-    frame, = zmiana.frames(state(**values), now)
+    """Fields of the Z frame: state digits and texts."""
+    frame, = view_shift.frames(state(**values), now)
     kind, p = parse(frame)
     assert kind == "Z" and len(frame) == 79
     cuts = (9, 14, 16, 23, 32, 41, 50, 57, 59, 76)
     return p[:9], [p[a:b].strip() for a, b in zip(cuts, cuts[1:])]
 
 
-class Zmiana(unittest.TestCase):
+class Shift(unittest.TestCase):
     def test_states(self):
         busy = [live(start=24.4), live("Codex", 12), live("Codex", 3)]
         ready = [run(start=72, minutes=0)] * 9 + [run("agy", 5, 0)]
         for values, digits, texts in [
             (dict(live=busy), "000001000", "18:42|||24:24|2x 12:00||||"),
             (dict(live=busy, ready=ready), "000001601", "18:42|10|1h 12m|24:24|2x 12:00||||"),
-            # Lis podchodzi do okna, jego biurko jest puste.
+            # The fox walks up to the window, its desk is empty.
             (dict(live=busy, waiting=[live(start=4)], ready=ready), "001201601",
              "18:42||||2x 12:00||4:00||"),
-            # Drugie zadanie Codexa trwa, więc jego lampa świeci dalej.
+            # Codex has a second task running, so its lamp stays on.
             (dict(live=busy, waiting=[live("Codex", 65), live(start=1)]), "002131000",
              "18:42||||1x||1h 5m|+1|"),
             (dict(ready=ready), "000111601", "18:42|10|1h 12m||||||"),
             (dict(runs=[run()] * 5), "000444000", "18:42||||||||dzisiaj 5 zada}"),
-            (dict(live=[live("nowy", 2)]), "000110000", "18:42|||||2:00|||"),
+            (dict(live=[live("other", 2)]), "000110000", "18:42|||||2:00|||"),
         ]:
             with self.subTest(texts=texts):
                 got = scene(**values)
@@ -102,8 +102,8 @@ class Zmiana(unittest.TestCase):
     def test_night(self):
         night = NOW.replace(hour=2, minute=14)
         self.assertEqual(scene(night, runs=[run()])[0], "100555000")
-        self.assertEqual(scene(night, ready=[doba.Run("Codex", night, night)])[0], "100555010")
-        self.assertEqual(scene(night, live=[doba.Run("Claude", night, None)])[0], "000011000")
+        self.assertEqual(scene(night, ready=[view_day.Run("Codex", night, night)])[0], "100555010")
+        self.assertEqual(scene(night, live=[view_day.Run("Claude", night, None)])[0], "000011000")
 
     def test_daylight(self):
         for month, sunrise, sunset in ((12, 7.7, 15.5), (3, 5.9, 18), (6, 4.3, 21), (9, 6.4, 18.8)):
@@ -112,12 +112,12 @@ class Zmiana(unittest.TestCase):
             for hour, day in ((sunrise - .6, 0), (sunrise + .6, 1), (sunset - .6, 1), (sunset + .6, 0)):
                 with self.subTest(month=month, hour=hour):
                     now = noon + datetime.timedelta(hours=hour - 12)
-                    self.assertEqual(zmiana.daylight(now), bool(day))
+                    self.assertEqual(view_shift.daylight(now), bool(day))
 
     def test_texts_fit_and_have_glyphs(self):
-        folder = HERE / "AM02-GIF/badania"
-        art = runpy.run_path(str(folder / "build-zmiana.py"))
-        places = runpy.run_path(str(folder / "build-widoki.py"))["PLACES"]
+        folder = HERE / "AM02-GIF/research"
+        art = runpy.run_path(str(folder / "build-shift.py"))
+        places = runpy.run_path(str(folder / "build-views.py"))["PLACES"]
         widths = {c: w for c, (w, _) in art["GLYPHS"].items()}
 
         def width(text, pixel=3):
@@ -139,7 +139,7 @@ class Zmiana(unittest.TestCase):
             self.assertRegex(text, rf"^dzisiaj ({count} zada(nie|nia|}})|zada}} {count})$")
         for name in ("Claude czeka", "Codex czeka", "agy czeka", "gotowe"):
             self.assertLessEqual(width(name), 272)
-        # Duże litery to tylko cyfry i czas.
+        # Large letters cover only digits and times.
         self.assertLessEqual(set("0123456789:hm"), set(art["LARGE"]))
         slots = [slot for start, count, *_ in places for slot in range(start, start + count)]
         self.assertEqual(slots, list(range(90)))
@@ -149,60 +149,60 @@ class Choice(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.path = Path(folder.name) / "am02/widok"
+        self.path = Path(folder.name) / "am02/view"
 
     def test_choose_and_list(self):
-        self.assertEqual(widoki.chosen(self.path), "doba")
+        self.assertEqual(views.chosen(self.path), "day")
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            widoki.main(["sygnal"], self.path)
-            widoki.main([], self.path)
-        self.assertEqual(widoki.chosen(self.path), "sygnal")
-        self.assertIn("* sygnal", out.getvalue())
-        self.assertEqual([p.name for p in self.path.parent.iterdir()], ["widok"])
-        self.path.write_bytes(b"\xff obcy")
-        self.assertEqual(widoki.chosen(self.path), "doba")
+            views.main(["signal"], self.path)
+            views.main([], self.path)
+        self.assertEqual(views.chosen(self.path), "signal")
+        self.assertIn("* signal", out.getvalue())
+        self.assertEqual([p.name for p in self.path.parent.iterdir()], ["view"])
+        self.path.write_bytes(b"\xff other")
+        self.assertEqual(views.chosen(self.path), "day")
 
     def test_running_client_follows_the_file(self):
         view = am02.View(self.path, Path("."))
         with patch.object(am02, "t3_status", return_value=state(live=[live()])):
-            self.assertTrue(view.check().startswith("doba | T3 w toku 1"))
+            self.assertTrue(view.check().startswith("day | T3 running 1"))
             kinds = [next(iter(view.fields(NOW)))[1][:1] for _ in range(5)]
             self.assertEqual(kinds, [b"S", b"P", b"A", b"B", b"S"])
-            widoki.choose("sygnal", self.path)
-            self.assertTrue(view.check().startswith("sygnal | "))
+            views.choose("signal", self.path)
+            self.assertTrue(view.check().startswith("signal | "))
             self.assertEqual(next(iter(view.fields(NOW)))[1][:1], b"L")
-            widoki.choose("doba", self.path)
+            views.choose("day", self.path)
             view.check()
             self.assertEqual(next(iter(view.fields(NOW)))[1][:1], b"S")
         with patch.object(am02, "t3_status", return_value="T3 OFF"):
-            self.assertEqual(view.check(), "doba | T3 OFF")
+            self.assertEqual(view.check(), "day | T3 OFF")
             self.assertIn("T3 nie odpowiada", view.frames(NOW)[0])
 
 
 class Layout(unittest.TestCase):
     def test_sprites_match_builder(self):
         folder = HERE / "AM02-GIF"
-        art = runpy.run_path(str(folder / "badania/build-zmiana.py"))
+        art = runpy.run_path(str(folder / "research/build-shift.py"))
         rows, spots = art["sheet"]()
 
         def pixels(data):
-            """Nagłówek i rozpakowane piksele. Sam zlib bywa różny między wersjami."""
+            """Header and unpacked pixels. The zlib stream itself varies between versions."""
             size = int.from_bytes(data[33:37], "big")
             assert data[37:41] == b"IDAT"
             return data[:33], zlib.decompress(data[41:41 + size])
 
-        self.assertEqual(pixels(art["png"](rows)), pixels((folder / "zmiana.png").read_bytes()))
+        self.assertEqual(pixels(art["png"](rows)), pixels((folder / "shift.png").read_bytes()))
         self.assertEqual({len(row) for row in rows}, {960})
         self.assertTrue(all(x < 1000 and y < 10000 for x, y in spots.values()))
 
     def test_binary_matches_builder(self):
         folder = HERE / "AM02-GIF"
-        module = runpy.run_path(str(folder / "badania/build-widoki.py"))
-        codec = runpy.run_path(str(folder / "badania/am02-inspect.py"))
+        module = runpy.run_path(str(folder / "research/build-views.py"))
+        codec = runpy.run_path(str(folder / "research/am02-inspect.py"))
         built = module["build"]((folder / "clock-stock.bin").read_bytes(), codec)
-        self.assertEqual(built, (folder / "clock-widoki.bin").read_bytes())
+        self.assertEqual(built, (folder / "clock-views.bin").read_bytes())
         code = module["script"](module["OPEN"]) + module["script"](module["TIMER"])
-        # Tego firmware panelu nie ma albo się na tym wywraca.
+        # The panel firmware lacks these or crashes on them.
         self.assertNotIn("widget_get_child", code)
         self.assertNotRegex(code, r"\bvar\b")
 

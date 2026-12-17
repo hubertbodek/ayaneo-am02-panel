@@ -1,4 +1,4 @@
-"""Testy offline widoku Doba: odczyt bazy i ramki."""
+"""Offline tests of the Day view: database reads and frames."""
 import datetime
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 import am02
-import doba
+import view_day
 
 NOW = datetime.datetime(2026, 12, 17, 18, 42).astimezone()
 SCHEMA = """
@@ -25,27 +25,27 @@ def ago(minutes):
 
 
 def run(agent="Claude", start=0, minutes=1):
-    return doba.Run(agent, ago(start), ago(start - minutes))
+    return view_day.Run(agent, ago(start), ago(start - minutes))
 
 
 def live(agent="Claude", start=0):
-    return doba.Run(agent, ago(start), None)
+    return view_day.Run(agent, ago(start), None)
 
 
 def state(**values):
-    return doba.State([], [], [], [], 0)._replace(**values)
+    return view_day.State([], [], [], [], 0)._replace(**values)
 
 
 def lab_text(frame):
-    """Składanie labText przez launcher ARM: %s, 4 spacje, %s, 4 spacje, %s%s, 4 spacje, %s."""
-    raw = am02.telemetry(NOW, dict(used=1, total=2), fields=doba.fields(frame))
+    """How the ARM launcher builds labText: %s, 4 spaces, %s, 4 spaces, %s%s, 4 spaces, %s."""
+    raw = am02.telemetry(NOW, dict(used=1, total=2), fields=view_day.fields(frame))
     a, b, c, d, e = (raw[o:raw.index(0, o)].decode("ascii")
                      for o in (149, 165, 209, 221, 197))
     return f"{a}    {b}    {c}{d}    {e}"
 
 
 def parse(frame):
-    """To samo, co skrypt fscript w układzie."""
+    """The same as the fscript script in the layout."""
     s = lab_text(frame)
     assert len(s) == 91 and s[0] == s[90]
     return s[0], s[1:15] + s[19:50] + s[54:76] + s[80:90]
@@ -54,7 +54,7 @@ def parse(frame):
 class Frames(unittest.TestCase):
     def show(self, now=NOW, **values):
         result = {}
-        for frame in doba.frames(state(**values), now):
+        for frame in view_day.frames(state(**values), now):
             kind, payload = parse(frame)
             self.assertEqual(frame, kind + payload + kind)
             result[kind] = payload
@@ -88,7 +88,7 @@ class Frames(unittest.TestCase):
     def test_quiet_and_night(self):
         self.assertEqual(self.show()["head"], "Nic nie czeka")
         night = NOW.replace(hour=2, minute=14)
-        yesterday = [doba.Run("Codex", night - datetime.timedelta(hours=5),
+        yesterday = [view_day.Run("Codex", night - datetime.timedelta(hours=5),
                               night - datetime.timedelta(hours=4))]
         v = self.show(now=night, runs=yesterday)
         self.assertEqual((v["mode"], v["head"], v["sub"]),
@@ -97,33 +97,33 @@ class Frames(unittest.TestCase):
 
     def test_bars(self):
         v = self.show(runs=[run(start=0, minutes=0), run("Codex", 42, 4), run(start=42, minutes=99),
-                            run(start=doba.SLOTS * 4)])
-        levels = [divmod(doba.ALPHABET.index(c), 9) for c in v["bars"]]
-        self.assertEqual(len(levels), doba.SLOTS)
-        # 18:42 to słupek 10 w swojej godzinie, 18:00 słupek 0.
+                            run(start=view_day.SLOTS * 4)])
+        levels = [divmod(view_day.ALPHABET.index(c), 9) for c in v["bars"]]
+        self.assertEqual(len(levels), view_day.SLOTS)
+        # 18:42 is bar 10 of its hour, 18:00 is bar 0.
         self.assertEqual({i: x for i, x in enumerate(levels) if x != (0, 0)},
                          {0: (1, 0), 10: (8, 5)})
         self.assertEqual((v["tick"], v["hour"]), (11, 18))
 
     def test_wire_is_plain_ascii(self):
-        self.assertEqual((len(doba.ALPHABET), len(set(doba.ALPHABET))), (81, 81))
-        self.assertFalse(set(doba.ALPHABET) & set(" \"'%\\`"))
-        self.assertRaises(UnicodeEncodeError, list, doba.fields(doba.pack("S", "ą")))
-        for frame in doba.frames(state(live=[live("x" * 40)] * 12), NOW):
+        self.assertEqual((len(view_day.ALPHABET), len(set(view_day.ALPHABET))), (81, 81))
+        self.assertFalse(set(view_day.ALPHABET) & set(" \"'%\\`"))
+        self.assertRaises(UnicodeEncodeError, list, view_day.fields(view_day.pack("S", "ą")))
+        for frame in view_day.frames(state(live=[live("x" * 40)] * 12), NOW):
             self.assertEqual(len(frame), 79)
-        for frame in doba.notice("T3 nie odpowiada", NOW):
+        for frame in view_day.notice("T3 nie odpowiada", NOW):
             parse(frame)
 
     def test_telemetry_keeps_metrics_and_selects_second_clock(self):
         m = dict(cpu=34, used=13, total=31)
         plain = am02.telemetry(NOW, m)
-        raw = am02.telemetry(NOW, m, fields=doba.fields(doba.pack("S", "0")))
+        raw = am02.telemetry(NOW, m, fields=view_day.fields(view_day.pack("S", "0")))
         self.assertEqual((len(raw), raw[131], raw[:4]), (253, 1, am02.crc(raw)))
         self.assertEqual(raw[4:131], plain[4:131])
         self.assertFalse(any(raw[133:149]) or any(raw[232:]))
 
     def test_feed_restarts_on_change(self):
-        feed = doba.Feed()
+        feed = view_day.Feed()
         feed.update(["S1", "P1", "A1", "B1"])
         self.assertEqual([feed.next() for _ in range(3)], ["S1", "P1", "A1"])
         feed.update(["S1", "P1", "A2", "B2"])
@@ -142,7 +142,7 @@ class Database(unittest.TestCase):
         self.db.executescript(SCHEMA)
 
     def thread(self, name, status, start, end=None, provider="claudeAgent", ordinal=1, **payload):
-        z = doba.utc
+        z = view_day.utc
         self.db.execute("INSERT INTO orchestration_v2_projection_runs VALUES (?,?,?,?,?,?,?,?)",
                         (f"{name}{ordinal}", name, ordinal, provider, status, z(ago(start)),
                          None if end is None else z(ago(end)), "{}"))
@@ -152,23 +152,23 @@ class Database(unittest.TestCase):
 
     def test_read(self):
         ms = lambda minutes: int(ago(minutes).timestamp() * 1000)
-        self.thread("nowy", "completed", 20, 10, opens={"openedAt": ms(20)})
-        self.thread("padl", "failed", 20, 9)
-        self.thread("widziany", "completed", 20, 10, opens={"openedAt": ms(5)})
-        self.thread("zamkniety", "completed", 20, 10, settledAt="x")
-        self.thread("podagent", "completed", 20, 10, lineage={"relationshipToParent": "subagent"})
-        self.thread("stary", "completed", 800, 790)
-        self.thread("wraca", "completed", 20, 10, provider="codex")
-        self.thread("wraca", "running", 5, provider="codex", ordinal=2)
-        self.thread("pyta", "running", 6)
-        self.thread("martwy", "completed", 3000, 2990)
-        for name, resolved in (("pyta", None), ("pyta", "x"), ("widziany", None)):
+        self.thread("new", "completed", 20, 10, opens={"openedAt": ms(20)})
+        self.thread("failed", "failed", 20, 9)
+        self.thread("seen", "completed", 20, 10, opens={"openedAt": ms(5)})
+        self.thread("settled", "completed", 20, 10, settledAt="x")
+        self.thread("subagent", "completed", 20, 10, lineage={"relationshipToParent": "subagent"})
+        self.thread("old", "completed", 800, 790)
+        self.thread("resumed", "completed", 20, 10, provider="codex")
+        self.thread("resumed", "running", 5, provider="codex", ordinal=2)
+        self.thread("asking", "running", 6)
+        self.thread("ancient", "completed", 3000, 2990)
+        for name, resolved in (("asking", None), ("asking", "x"), ("seen", None)):
             self.db.execute("INSERT INTO orchestration_v2_projection_runtime_requests VALUES (?,?,?)",
-                            (name, doba.utc(ago(4)), resolved))
+                            (name, view_day.utc(ago(4)), resolved))
         self.db.executemany("INSERT INTO orchestration_v2_projection_subagents VALUES (?,?,?,?,?,?,?)", [
-            ("pyta", "antigravity", None, "running", doba.utc(ago(3)), None, doba.utc(ago(1))),
-            ("pyta", "codex", "dziecko", "running", doba.utc(ago(3)), None, doba.utc(ago(1)))])
-        s = doba.read(self.path, NOW)
+            ("asking", "antigravity", None, "running", view_day.utc(ago(3)), None, view_day.utc(ago(1))),
+            ("asking", "codex", "child", "running", view_day.utc(ago(3)), None, view_day.utc(ago(1)))])
+        s = view_day.read(self.path, NOW)
         self.assertEqual(len(s.runs), 7)
         self.assertEqual(sorted(r.agent for r in s.live), ["Claude", "Codex", "agy"])
         self.assertEqual([(r.agent, r.start) for r in s.waiting], [("Claude", ago(4))])
@@ -176,7 +176,7 @@ class Database(unittest.TestCase):
 
     def test_missing_table_is_an_sqlite_error(self):
         self.db.execute("DROP TABLE orchestration_v2_projection_threads")
-        self.assertRaises(sqlite3.Error, doba.read, self.path, NOW)
+        self.assertRaises(sqlite3.Error, view_day.read, self.path, NOW)
 
 
 if __name__ == "__main__":

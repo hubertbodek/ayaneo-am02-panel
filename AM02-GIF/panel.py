@@ -22,7 +22,7 @@ def crc(frame):
 
 
 def telemetry(now, m, labels=()):
-    """Pozycje od początku całej ramki. Pola bez pomiarów pozostają zerowe."""
+    """Offsets count from the start of the whole frame. Fields without readings stay zero."""
     b = bytearray(253)
     b[4] = 2
     for start, device in ((33, "cpu"), (49, "gpu")):
@@ -52,7 +52,7 @@ def telemetry(now, m, labels=()):
         now.second,
     )
     b[132] = 1  # 24 h
-    # W kolejności składania labText przez aplikację ARM v3.
+    # In the order the ARM v3 application assembles labText.
     for offset, limit, line in zip(
         (149, 165, 209, 221, 197), (15, 15, 11, 11, 11), labels
     ):
@@ -64,15 +64,15 @@ def telemetry(now, m, labels=()):
 
 def validate(tx, rx):
     if len(rx) != 29 or rx[:4] != crc(tx) or rx[4] != tx[4]:
-        raise PanelError(f"Niepoprawna odpowiedź panelu ({len(rx)} B).")
+        raise PanelError(f"Invalid panel reply ({len(rx)} B).")
     if tx == PROBE and rx[:5] != PROBE[:5]:
-        raise PanelError("Nie rozpoznano AM02.")
+        raise PanelError("AM02 not recognized.")
     return rx
 
 
 def identify(port):
     reply = port.transfer(PROBE)
-    # Linux na AM02 potrafi zwrócić 29 zer tuż po otwarciu ttyS0.
+    # Linux on the AM02 can return 29 zero bytes just after opening ttyS0.
     if sys.platform.startswith("linux") and reply == bytes(29):
         time.sleep(0.6)
         reply = port.transfer(PROBE)
@@ -87,7 +87,7 @@ def linux_target(root=Path("/sys")):
         read("class/dmi/id/product_name").upper().endswith("RETRO MINI PC AM02")
         or read("class/dmi/id/board_name").upper() == "AM02"
     ):
-        raise PanelError("Model komputera nie pasuje do AYANEO AM02.")
+        raise PanelError("This computer is not an AYANEO AM02.")
     found = []
     for p in (root / "class/tty").glob("ttyS[0-9]*/port"):
         try:
@@ -97,14 +97,14 @@ def linux_target(root=Path("/sys")):
             continue
     if len(found) != 1:
         raise PanelError(
-            "Brak jednoznacznego aktywnego UART 0x3F8. Sprawdź instrukcję."
+            "No single active UART at 0x3F8. See the instructions."
         )
     tty = found[0]
     if (
         read(tty / "console") != "N"
         or tty.name in read("class/tty/console/active").split()
     ):
-        raise PanelError(f"{tty.name} jest konsolą systemową. Przerywam.")
+        raise PanelError(f"{tty.name} is a system console. Stopping.")
     return "/dev/" + tty.name
 
 
@@ -126,7 +126,7 @@ def windows_target():
         != "COM1"
         or val(r"HARDWARE\DEVICEMAP\SERIALCOMM", r"\Device\Serial0") != "COM1"
     ):
-        raise PanelError("Nie rozpoznano płyty AM02 z fabrycznym COM1.")
+        raise PanelError("No AM02 board with the factory COM1 found.")
     return "COM1"
 
 
@@ -156,7 +156,7 @@ def linux_serial(device):
                     r = [] if writing else [fd]
                     w = [fd] if writing else []
                     if remaining <= 0 or not any(select.select(r, w, [], remaining)):
-                        raise PanelError("Brak odpowiedzi UART.")
+                        raise PanelError("No UART response.")
 
                 t.tcflush(fd, t.TCIFLUSH)
                 sent = 0
@@ -164,14 +164,14 @@ def linux_serial(device):
                     wait(True)
                     n = os.write(fd, tx[sent:])
                     if not n:
-                        raise PanelError("Niepełny zapis.")
+                        raise PanelError("Incomplete write.")
                     sent += n
                 rx = bytearray()
                 while len(rx) < 29:
                     wait(False)
                     chunk = os.read(fd, 29 - len(rx))
                     if not chunk:
-                        raise PanelError("Port zamknięty.")
+                        raise PanelError("Port closed.")
                     rx.extend(chunk)
                 return bytes(rx)
 
@@ -227,7 +227,7 @@ def windows_serial(device):
                 ok(k.PurgeComm(h, 8))
                 ok(k.WriteFile(h, tx, len(tx), c.byref(n), None))
                 if n.value != len(tx):
-                    raise PanelError("Niepełny zapis.")
+                    raise PanelError("Incomplete write.")
                 ok(k.ReadFile(h, rx, len(rx), c.byref(n), None))
                 return rx.raw[: n.value]
 
@@ -319,7 +319,7 @@ def check_port(device):
 
     tty = Path(device).name
     if not stat.S_ISCHR(os.stat(device).st_mode):
-        raise PanelError("To nie jest urządzenie znakowe.")
+        raise PanelError("Not a character device.")
     service = Path("/usr/bin/systemctl")
     if service.is_file() and Path("/run/systemd/system").is_dir():
         res = subprocess.run(
@@ -329,12 +329,12 @@ def check_port(device):
         )
         if res.returncode not in (3, 4):
             raise PanelError(
-                f"Na {device} działa konsola serial-getty lub nie można sprawdzić jej stanu. Port pozostał zamknięty."
+                f"A serial-getty console runs on {device}, or its state cannot be checked. The port stayed closed."
             )
     fuser = Path("/usr/bin/fuser")
     if fuser.is_file():
         res = subprocess.run([str(fuser), "-s", device], timeout=4, check=False)
         if res.returncode != 1:
             raise PanelError(
-                "Port jest w użyciu albo nie można potwierdzić jego dostępności."
+                "The port is in use, or its availability cannot be confirmed."
             )
